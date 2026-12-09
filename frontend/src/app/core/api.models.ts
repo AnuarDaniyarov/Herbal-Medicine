@@ -138,6 +138,7 @@ export interface PredictionRequest {
 
 export interface Prediction {
   predictionId: number;
+  compoundId?: number | null;
   status: string;
   activityCode: string;
   inputSmiles: string;
@@ -197,7 +198,7 @@ export interface LoginRequest {
   password: string;
 }
 
-export type ClaimType = 'INDICATION' | 'CONTRAINDICATION' | 'INTERACTION';
+export type ClaimType = 'INDICATION' | 'CONTRAINDICATION' | 'INTERACTION' | 'GENERAL_INFO';
 export type ReviewStatus = 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
 
 export interface KnowledgeClaim {
@@ -253,7 +254,7 @@ export interface AssistantCitation {
 export interface AssistantResponse {
   conversationId: number;
   answer: string;
-  status: 'SAFETY_REDIRECT' | 'NO_EVIDENCE' | 'EVIDENCE_FOUND';
+  status: 'SAFETY_REDIRECT' | 'NO_EVIDENCE' | 'EVIDENCE_FOUND' | 'GENERAL_ANSWER';
   answerMode: string;
   isAiGenerated: boolean;
   safetyNotice: string;

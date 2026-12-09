@@ -46,10 +46,15 @@ public class DefaultPredictionService implements PredictionService {
         }
 
         String smiles = request.smiles().trim();
+        if (!"imppat_ic50_e662faf14ac2".equals(request.activityCode())) {
+            throw new UnsupportedPredictionActivityException();
+        }
         ModelVersion model = modelVersions
                 .findFirstByActivityCodeAndActiveTrueOrderByCreatedAtDesc(request.activityCode())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "No active model version exists for this activity code"));
+                .orElseThrow(UnsupportedPredictionActivityException::new);
+        if (!"ML_BASELINE".equalsIgnoreCase(model.getExecutionType())) {
+            throw new UnsupportedPredictionActivityException();
+        }
 
         Compound compound = resolveCompound(request.compoundId(), smiles);
         PredictionResult result = provider.evaluate(smiles, request.activityCode(), model);

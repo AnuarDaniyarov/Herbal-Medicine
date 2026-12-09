@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { CandidateSelectionService } from './core/candidate-selection.service';
 import { AuthApiService } from './core/auth-api.service';
@@ -10,8 +10,20 @@ export class App {
   readonly auth = inject(AuthApiService);
   readonly notice = inject(ApiNoticeService);
   private readonly router = inject(Router);
+  readonly sidebarOpen = signal(false);
+
+  toggleSidebar(): void {
+    this.sidebarOpen.update(open => !open);
+  }
+
+  closeSidebar(): void {
+    this.sidebarOpen.set(false);
+  }
 
   logout(): void {
-    this.auth.logout().subscribe({ next: () => void this.router.navigateByUrl('/') });
+    this.auth.logout().subscribe({ next: () => {
+      this.closeSidebar();
+      void this.router.navigateByUrl('/');
+    } });
   }
 }

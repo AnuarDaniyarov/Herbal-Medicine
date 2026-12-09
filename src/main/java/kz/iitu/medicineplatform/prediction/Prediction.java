@@ -1,6 +1,7 @@
 package kz.iitu.medicineplatform.prediction;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import jakarta.persistence.Column;
@@ -86,12 +87,16 @@ public class Prediction {
 
     public void setResult(PredictionResult result) {
         this.predictedLabel = result.label();
-        this.predictedValue = result.value();
-        this.probability = result.probability();
-        this.uncertainty = result.uncertainty();
+        this.predictedValue = storedPrecision(result.value(), 8);
+        this.probability = storedPrecision(result.probability(), 7);
+        this.uncertainty = storedPrecision(result.uncertainty(), 8);
         this.confidenceLevel = result.confidenceLevel();
         this.warning = result.warning();
         this.status = result.status();
+    }
+
+    private static BigDecimal storedPrecision(BigDecimal value, int scale) {
+        return value == null ? null : value.setScale(scale, RoundingMode.HALF_UP);
     }
 
     @PrePersist

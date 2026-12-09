@@ -25,3 +25,7 @@ management:
 search:
   vector:
     enabled: false
+
+app:
+  prediction:
+    model-path: ./src/test/resources/ache-baseline-test-model.json

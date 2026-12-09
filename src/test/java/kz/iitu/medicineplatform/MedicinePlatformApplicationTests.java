@@ -304,16 +304,19 @@ class MedicinePlatformApplicationTests {
     }
 
     @Test
-    void predictionStubIsExplicitlyMarkedAndSavedToHistory() throws Exception {
+    void predictionUsesTheSupportedModelAndPersistsResultWithOwner() throws Exception {
         ModelVersion demoVersion = modelVersions.findAll().stream()
                 .filter(version -> "demo".equals(version.getActivityCode()))
                 .findFirst().orElseThrow();
         assertTrue(demoVersion.isActive());
+        assertTrue(modelVersions.findAll().stream().anyMatch(version ->
+                "imppat_ic50_e662faf14ac2".equals(version.getActivityCode())
+                        && "ML_BASELINE".equals(version.getExecutionType()) && version.isActive()));
 
         String request = """
                 {
                   "smiles": "CCO",
-                  "activityCode": "demo"
+                  "activityCode": "imppat_ic50_e662faf14ac2"
                 }
                 """;
         UserAccount owner = userAccounts.save(new UserAccount(
@@ -324,10 +327,13 @@ class MedicinePlatformApplicationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("DEMO"))
-                .andExpect(jsonPath("$.isDemo").value(true))
-                .andExpect(jsonPath("$.probability").doesNotExist())
-                .andExpect(jsonPath("$.warning").value(org.hamcrest.Matchers.containsString("no inference model")))
+                .andExpect(jsonPath("$.status").value("ML_BASELINE"))
+                .andExpect(jsonPath("$.isDemo").value(false))
+                .andExpect(jsonPath("$.probability").value(0.5))
+                .andExpect(jsonPath("$.uncertainty").doesNotExist())
+                .andExpect(jsonPath("$.modelExecutionType").value("ML_BASELINE"))
+                .andExpect(jsonPath("$.modelDatasetDescription", org.hamcrest.Matchers.containsString("58 train, 16 random holdout")))
+                .andExpect(jsonPath("$.warning", org.hamcrest.Matchers.containsString("not scaffold split")))
                 .andExpect(jsonPath("$.predictionId").exists());
 
         long id = predictions.findAll().getFirst().getId();
@@ -335,11 +341,28 @@ class MedicinePlatformApplicationTests {
                 .andExpect(status().isNotFound());
         mockMvc.perform(get("/api/predictions/{id}", id).with(user(owner)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.modelName").value("prediction-api-placeholder"));
+                .andExpect(jsonPath("$.modelName").value("AChE SMILES n-gram logistic baseline"))
+                .andExpect(jsonPath("$.inputSmiles").value("CCO"))
+                .andExpect(jsonPath("$.predictedLabel").exists())
+                .andExpect(jsonPath("$.probability").value(0.5));
         UserAccount other = userAccounts.save(new UserAccount(
                 "prediction-other-" + UUID.randomUUID() + "@example.test", "Other User", "hash", UserRole.USER));
         mockMvc.perform(get("/api/predictions/{id}", id).with(user(other)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void predictionRejectsDemoAndUnsupportedActivities() throws Exception {
+        UserAccount owner = userAccounts.save(new UserAccount(
+                "prediction-unsupported-" + UUID.randomUUID() + "@example.test", "Prediction User", "hash", UserRole.USER));
+        for (String activity : List.of("demo", "other-assay")) {
+            mockMvc.perform(post("/api/predictions")
+                            .with(csrf()).with(user(owner)).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"smiles\":\"CCO\",\"activityCode\":\"" + activity + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value("UNSUPPORTED_ACTIVITY"));
+        }
+        assertEquals(0, predictions.count());
     }
 
     @Test
@@ -349,7 +372,7 @@ class MedicinePlatformApplicationTests {
                                 "prediction-invalid-" + UUID.randomUUID() + "@example.test",
                                 "Prediction User", "hash", UserRole.USER))))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"smiles\":\" \",\"activityCode\":\"demo\"}"))
+                        .content("{\"smiles\":\" \",\"activityCode\":\"imppat_ic50_e662faf14ac2\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"))
                 .andExpect(jsonPath("$.fieldErrors[0].field").value("smiles"));

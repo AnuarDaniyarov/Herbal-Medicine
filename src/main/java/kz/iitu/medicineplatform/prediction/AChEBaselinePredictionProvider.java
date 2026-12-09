@@ -19,8 +19,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class AChEBaselinePredictionProvider implements PredictionProvider {
     private static final String AChE_ACTIVITY = "imppat_ic50_e662faf14ac2";
     private static final int FEATURE_COUNT = 256;
-    private static final String DEMO_WARNING =
-            "DEMO ONLY: no inference model is connected. This is not a biological prediction or medical advice.";
     private static final String BASELINE_WARNING =
             "Exploratory ML baseline only: trained on 74 unverified IMPPAT AChE compounds; test set 16; " +
             "random compound split (not scaffold split). Original assay conditions are not fully harmonized. " +
@@ -39,17 +37,17 @@ public class AChEBaselinePredictionProvider implements PredictionProvider {
     @Override
     public PredictionResult evaluate(String smiles, String activityCode, ModelVersion modelVersion) {
         if (!"ML_BASELINE".equalsIgnoreCase(modelVersion.getExecutionType())) {
-            return new PredictionResult(null, null, null, null, null, "DEMO", DEMO_WARNING);
+            throw new UnsupportedPredictionActivityException();
         }
         if (!AChE_ACTIVITY.equals(activityCode) || !AChE_ACTIVITY.equals(modelVersion.getActivityCode())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The exploratory model supports human AChE IC50 only");
+            throw new UnsupportedPredictionActivityException();
         }
         validateSmilesFormat(smiles);
         JsonNode model = loadArtifact();
         double[] features = features(smiles);
         JsonNode weightsNode = model.path("weights");
         if (!weightsNode.isArray() || weightsNode.size() != FEATURE_COUNT) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The local AChE model artifact has an invalid format");
+            throw new ModelNotLoadedException("The local AChE model artifact has an invalid format");
         }
         double score = model.path("bias").asDouble();
         for (int i = 0; i < FEATURE_COUNT; i++) {
@@ -68,19 +66,36 @@ public class AChEBaselinePredictionProvider implements PredictionProvider {
         synchronized (this) {
             if (artifact != null) return artifact;
             if (!Files.isRegularFile(modelPath)) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                throw new ModelNotLoadedException(
                         "AChE model artifact is missing. Run scripts/Train-AcheBaseline.ps1 using the local processed dataset.");
             }
             try {
                 JsonNode loaded = objectMapper.readTree(modelPath.toFile());
                 if (loaded.path("schemaVersion").asInt() != 1 ||
-                        !AChE_ACTIVITY.equals(loaded.path("activityCode").asText())) {
-                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The local AChE model version is unsupported");
+                        !AChE_ACTIVITY.equals(loaded.path("activityCode").asText()) ||
+                        !"AChE SMILES n-gram logistic baseline".equals(loaded.path("modelName").asText()) ||
+                        !"0.1.0".equals(loaded.path("modelVersion").asText())) {
+                    throw new ModelNotLoadedException("The local AChE model version is unsupported");
+                }
+                JsonNode weights = loaded.path("weights");
+                if (!weights.isArray() || weights.size() != FEATURE_COUNT || !loaded.path("bias").isNumber()) {
+                    throw new ModelNotLoadedException("The local AChE model artifact is incomplete");
+                }
+                for (JsonNode weight : weights) {
+                    if (!weight.isNumber() || !Double.isFinite(weight.asDouble())) {
+                        throw new ModelNotLoadedException("The local AChE model artifact contains invalid weights");
+                    }
+                }
+                if (!loaded.path("training").isObject() || !loaded.path("metrics").isObject()
+                        || loaded.path("training").path("cleanCompounds").asInt(0) != 74
+                        || loaded.path("training").path("trainingCompounds").asInt(0) != 58
+                        || loaded.path("training").path("testCompounds").asInt(0) != 16) {
+                    throw new ModelNotLoadedException("The local AChE model metadata is incomplete or incompatible");
                 }
                 artifact = loaded;
                 return loaded;
             } catch (IOException exception) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not read the local AChE model artifact", exception);
+                throw new ModelNotLoadedException("Could not read the local AChE model artifact", exception);
             }
         }
     }

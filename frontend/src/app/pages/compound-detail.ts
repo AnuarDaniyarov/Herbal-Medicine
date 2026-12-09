@@ -4,6 +4,7 @@ import { ApiService } from '../core/api.service';
 import { AuthApiService } from '../core/auth-api.service';
 import { FavoriteApiService } from '../core/favorite-api.service';
 import { CompoundDetails, ActivityMeasurement } from '../core/api.models';
+import { CandidateSelectionService } from '../core/candidate-selection.service';
 
 @Component({
   selector: 'app-compound-detail',
@@ -15,6 +16,7 @@ export class CompoundDetailPage {
   private readonly api = inject(ApiService);
   private readonly authApi = inject(AuthApiService);
   private readonly favoriteApi = inject(FavoriteApiService);
+  readonly selection = inject(CandidateSelectionService);
 
   readonly compound = signal<CompoundDetails | null>(null);
   readonly measurements = signal<ActivityMeasurement[]>([]);
@@ -23,6 +25,16 @@ export class CompoundDetailPage {
   readonly error = signal('');
   readonly notice = signal('');
   readonly measurementsError = signal('');
+
+  pubChemSearchUrl(): string {
+    const name = this.compound()?.name;
+    return `https://pubchem.ncbi.nlm.nih.gov/#query=${encodeURIComponent(name || '')}`;
+  }
+
+  pubMedSearchUrl(): string {
+    const name = this.compound()?.name;
+    return `https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(name || '')}`;
+  }
 
   constructor() {
     const id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));

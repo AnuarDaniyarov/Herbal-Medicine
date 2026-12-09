@@ -25,6 +25,11 @@
         @if (p.source.doi) { <a [href]="'https://doi.org/' + p.source.doi" target="_blank" rel="noopener">DOI: {{p.source.doi}}</a> }
         @else if (p.source.url) { <a [href]="p.source.url" target="_blank" rel="noopener">Открыть первоисточник</a> }
       </div>
+      <div class="source-box">
+        <strong>Проверка официальной инструкции</strong>
+        <a [href]="'https://register.ndda.kz/#/reestr'" target="_blank" rel="noopener noreferrer">Государственный реестр лекарственных средств РК</a>
+        <span>Сверяйте название, производителя и лекарственную форму с актуальной записью реестра.</span>
+      </div>
     </div>
 
     <h2>Состав препарата (ингредиенты)</h2>

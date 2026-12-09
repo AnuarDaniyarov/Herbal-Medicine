@@ -111,6 +111,10 @@
 
           <p style="font-size: 1rem; line-height: 1.5; color: #222;">{{ item.response.answer }}</p>
 
+          @if (item.response.status === 'GENERAL_ANSWER') {
+            <div class="notice">Это общий ответ языковой модели без подтверждения из базы знаний и без источников.</div>
+          }
+
           @if (item.response.status === 'SAFETY_REDIRECT') {
             <div class="notice" style="border-left-color: #cf222e; background: #fff5f5; color: #a40e26; margin: 12px 0;">
               <strong>Предупреждение безопасности:</strong> {{ item.response.safetyNotice }}
@@ -158,7 +162,7 @@
   <!-- Ask Form -->
   <form class="assistant-form" [formGroup]="form" (ngSubmit)="ask()">
     <label class="field" for="assistant-question" style="font-weight: 600; margin-bottom: 6px; display: block;">
-      Задайте вопрос по проверенной базе знаний
+      Задайте вопрос — помощник сначала проверит базу знаний, затем сможет ответить на общий вопрос
     </label>
     <textarea
       id="assistant-question"

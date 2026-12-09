@@ -25,6 +25,10 @@ class AChEBaselinePredictionProviderTest {
         new ObjectMapper().writeValue(modelPath.toFile(), Map.of(
                 "schemaVersion", 1,
                 "activityCode", ACTIVITY,
+                "modelName", "AChE SMILES n-gram logistic baseline",
+                "modelVersion", "0.1.0",
+                "training", Map.of("cleanCompounds", 74, "trainingCompounds", 58, "testCompounds", 16),
+                "metrics", Map.of("testAccuracy", 0.6875),
                 "bias", 0.2,
                 "weights", weights));
         provider = new AChEBaselinePredictionProvider(new ObjectMapper(), modelPath.toString());
@@ -71,6 +75,7 @@ class AChEBaselinePredictionProviderTest {
         Files.delete(modelPath);
         assertThatThrownBy(() -> provider.evaluate("CCO", ACTIVITY, modelVersion()))
                 .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("MODEL_NOT_LOADED")
                 .hasMessageContaining("model artifact is missing");
     }
 

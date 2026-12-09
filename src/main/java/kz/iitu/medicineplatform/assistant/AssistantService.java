@@ -98,14 +98,6 @@ public class AssistantService {
             String normalizedQuestion = Normalizer.normalize(rawQuestion.toLowerCase(Locale.ROOT), Normalizer.Form.NFKC);
             List<KnowledgeClaimResponse> evidence = retrieve(normalizedQuestion);
 
-            if (evidence.isEmpty()) {
-                AssistantMessage responseMsg = messages.save(new AssistantMessage(conversation, AssistantMessage.Role.ASSISTANT,
-                        NO_EVIDENCE, "NO_EVIDENCE"));
-                return new PreparedTurn(conversation.getId(), List.of(),
-                        new AssistantResponse(conversation.getId(), responseMsg.getContent(), "NO_EVIDENCE",
-                                "SOURCE_EXTRACTIVE", false, SAFETY_NOTICE, List.of()));
-            }
-
             return new PreparedTurn(conversation.getId(), evidence, null);
         });
 
@@ -116,6 +108,27 @@ public class AssistantService {
         // Шаг 2 (ВНЕ транзакции, R16): обращение к LLM не держит соединение с базой данных
         List<KnowledgeClaimResponse> evidence = prepared.evidence();
         AssistantGeneration generated = generator.generate(rawQuestion, evidence);
+        if (evidence.isEmpty()) {
+            if (!generated.isAiGenerated() || !"GENERAL_LLM".equals(generated.mode())) {
+                return transactionTemplate.execute(status -> {
+                    AssistantConversation conversation = conversations.findById(prepared.conversationId())
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation was not found"));
+                    AssistantMessage responseMsg = messages.save(new AssistantMessage(conversation,
+                            AssistantMessage.Role.ASSISTANT, NO_EVIDENCE, "NO_EVIDENCE"));
+                    return new AssistantResponse(conversation.getId(), responseMsg.getContent(), "NO_EVIDENCE",
+                            "SOURCE_EXTRACTIVE", false, SAFETY_NOTICE, List.of());
+                });
+            }
+            AssistantGeneration generalAnswer = generated;
+            return transactionTemplate.execute(status -> {
+                AssistantConversation conversation = conversations.findById(prepared.conversationId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation was not found"));
+                AssistantMessage responseMsg = messages.save(new AssistantMessage(conversation,
+                        AssistantMessage.Role.ASSISTANT, generalAnswer.answer(), "GENERAL_ANSWER"));
+                return new AssistantResponse(conversation.getId(), responseMsg.getContent(), "GENERAL_ANSWER",
+                        generalAnswer.mode(), true, SAFETY_NOTICE, List.of());
+            });
+        }
         Set<Long> availableIds = evidence.stream().map(KnowledgeClaimResponse::id)
                 .collect(java.util.stream.Collectors.toSet());
         if (generated.answer() == null || generated.answer().isBlank() || generated.citedClaimIds().isEmpty()

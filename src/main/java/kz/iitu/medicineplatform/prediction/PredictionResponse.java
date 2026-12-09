@@ -20,7 +20,8 @@ public record PredictionResponse(
         String modelDatasetDescription,
         String modelMetrics,
         String warning,
-        OffsetDateTime createdAt
+        OffsetDateTime createdAt,
+        Long compoundId
 ) {
     public static PredictionResponse from(Prediction prediction) {
         return new PredictionResponse(
@@ -34,6 +35,7 @@ public record PredictionResponse(
                         || "DEMO".equalsIgnoreCase(prediction.getModelVersion().getExecutionType()),
                 prediction.getUncertainty(), prediction.getModelVersion().getExecutionType(),
                 prediction.getModelVersion().getTrainingDataDescription(), prediction.getModelVersion().getMetricsJson(),
-                prediction.getWarning(), prediction.getCreatedAt());
+                prediction.getWarning(), prediction.getCreatedAt(),
+                prediction.getCompound() == null ? null : prediction.getCompound().getId());
     }
 }

@@ -9,5 +9,5 @@ import jakarta.validation.constraints.Size;
 
 public record ComparisonRequest(
         @NotEmpty @Size(min = 2, max = 20) List<@NotNull @Positive Long> candidateIds,
-        @NotBlank @Size(max = 100) String activityCode
+        @Size(max = 100) String activityCode
 ) { }

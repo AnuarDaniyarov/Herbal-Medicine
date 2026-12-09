@@ -61,7 +61,16 @@ class PostgresVectorMigrationTest {
         Integer latestMigration = jdbcTemplate.queryForObject(
                 "SELECT MAX(version::integer) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class);
-        assertEquals(16, latestMigration);
+        assertEquals(22, latestMigration);
+
+        String embeddingType = jdbcTemplate.queryForObject("""
+                SELECT udt_name
+                FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = 'knowledge_claims'
+                  AND column_name = 'embedding'
+                """, String.class);
+        assertEquals("vector", embeddingType);
 
         Integer invalidVerifiedClaims = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)

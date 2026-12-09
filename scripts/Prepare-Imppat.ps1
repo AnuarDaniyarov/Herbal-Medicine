@@ -116,7 +116,7 @@ foreach ($row in $bioactivityRaw) {
         $rawValue = [string]$row.$type
         if (-not $rawValue) { continue }
         foreach ($item in ($rawValue -split '\|')) {
-            if ($item -notmatch '^\s*(<=|>=|=|<|>)\s*([0-9]+(?:\.[0-9]+)?)\s*([A-Za-zµμ]+)\s*$') { continue }
+            if ($item -notmatch '^\s*(<=|>=|=|<|>)\s*((?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)\s*([A-Za-zµμ]+)\s*$') { continue }
             $relation = $Matches[1]
             $value = $Matches[2]
             $unit = $Matches[3]

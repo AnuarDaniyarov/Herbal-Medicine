@@ -52,17 +52,17 @@ public class UnifiedSearchController {
     private boolean vectorSearchEnabled;
 
     private static final Pattern INDICATION_PATTERN = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])(от|при|для|помогает|лечит|применяется|действие|показания|показание|кашл|бессонниц|сон|давлен|жкт|желуд|воспален|орви|простуд|иммунитет|жөтел|ұйқы|қарсы|улучш|памят|мозг|кровообращ|кровотечен|гемостаз|тошнот|бауыр|арналған)[\\p{L}\\p{N}]*",
+            "(?<![\\p{L}\\p{N}])(от|при|для|помогает|лечит|применяется|действие|показания|показание|кашл|бессонниц|сон|давлен|жкт|желуд|воспален|орви|простуд|иммунитет|жөтел|ұйқы|қарсы|улучш|памят|мозг|кровообращ|кровотечен|гемостаз|тошнот|бауыр|арналған|асқазан|түйіл|used|treat|relief|benefit|support|cough|insomnia|sleep|anxiety|expectorant|stomach|liver|cramp|for)[\\p{L}\\p{N}]*",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
     private static final Pattern CONTRAINDICATION_PATTERN = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])(противопоказан|нельзя|вред|ограничен|запрещ|беременн|лактац|кормлен|детям|аллерг|жүктілік|давлен|гипертенз|высок|тромб|флебит|варикоз)[\\p{L}\\p{N}]*",
+            "(?<![\\p{L}\\p{N}])(противопоказан|нельзя|вред|ограничен|запрещ|беременн|лактац|кормлен|детям|аллерг|жүктілік|давлен|гипертенз|высок|тромб|флебит|варикоз|сезімтал|қауіп|қысым|contraindicat|unsafe|safety|safe|risk|sensitivity|sensitive|sunlight|hypertension|pregnan|bleeding|thromb|harm|side)[\\p{L}\\p{N}]*",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
     private static final Pattern INTERACTION_PATTERN = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])(взаимодейств|совместим|совместн|вместе|сочетан|алкогол|антидепрессант|барбитурат|контрацептив|өзара)[\\p{L}\\p{N}]*",
+            "(?<![\\p{L}\\p{N}])(взаимодейств|совместим|совместн|вместе|сочетан|алкогол|антидепрессант|барбитурат|контрацептив|өзара|қан\\s*кет|бірге|interact|interaction|combine|combined|together|antidepressant|aspirin|warfarin|alcohol|sedative)[\\p{L}\\p{N}]*",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 

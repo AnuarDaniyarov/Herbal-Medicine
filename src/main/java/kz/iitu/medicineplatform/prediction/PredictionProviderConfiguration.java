@@ -10,7 +10,6 @@ public class PredictionProviderConfiguration {
     @Bean
     PredictionProvider predictionProvider(
             @Value("${app.prediction.model-path:./data/processed/ache-baseline-model.json}") String modelPath) {
-        return new RoutedPredictionProvider(new DemoPredictionProvider(),
-                new AChEBaselinePredictionProvider(new ObjectMapper(), modelPath));
+        return new RoutedPredictionProvider(new AChEBaselinePredictionProvider(new ObjectMapper(), modelPath));
     }
 }

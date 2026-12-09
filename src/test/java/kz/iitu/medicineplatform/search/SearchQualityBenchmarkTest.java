@@ -138,7 +138,7 @@ public class SearchQualityBenchmarkTest {
     ) {}
 
     @Test
-    @DisplayName("Run 25-query Search Quality Benchmark and Calculate Precision@5 & MRR")
+    @DisplayName("Run 50-query multilingual Search Quality Benchmark and Calculate Precision@5 & MRR")
     void testSearchQualityBenchmark() throws Exception {
         List<BenchmarkQuery> benchmarkSet = List.of(
                 new BenchmarkQuery("растения от бессонницы", "INDICATION", List.of("Валериана", "бессонниц", "сна", "Седативное")),
@@ -165,7 +165,32 @@ public class SearchQualityBenchmarkTest {
                 new BenchmarkQuery("ұйқысыздық шөптер", "INDICATION", List.of("Валериана", "ұйқы", "сна")),
                 new BenchmarkQuery("жөтелге қарсы дәрілік өсімдіктер", "INDICATION", List.of("Тимьян", "Солодка", "жөтел", "кашл")),
                 new BenchmarkQuery("бауырға арналған шөптер", "INDICATION", List.of("Расторопша", "печен", "бауыр")),
-                new BenchmarkQuery("зверобой оральные контрацептивы", "INTERACTION", List.of("Зверобой", "контрацептив", "CYP3A4"))
+                new BenchmarkQuery("зверобой оральные контрацептивы", "INTERACTION", List.of("Зверобой", "контрацептив", "CYP3A4")),
+                new BenchmarkQuery("валериана при тревожности и трудностях засыпания", "INDICATION", List.of("Валериана", "тревоге", "сна")),
+                new BenchmarkQuery("седативное действие валерианы при нарушениях сна", "INDICATION", List.of("Валериана", "седативное", "сна")),
+                new BenchmarkQuery("чабрец помогает выводить мокроту", "INDICATION", List.of("Тимьян", "Чабрец", "мокрот")),
+                new BenchmarkQuery("солодка как отхаркивающее при кашле", "INDICATION", List.of("Солодка", "отхаркивающее", "кашл")),
+                new BenchmarkQuery("что нельзя принимать вместе со зверобоем", "INTERACTION", List.of("Зверобой", "антидепрессант", "контрацептив")),
+                new BenchmarkQuery("зверобой и чувствительность кожи к солнцу", "CONTRAINDICATION", List.of("Зверобой", "Фотосенсибилизация", "солнц")),
+                new BenchmarkQuery("можно ли солодку при артериальной гипертензии", "CONTRAINDICATION", List.of("Солодка", "гипертензи", "давлени")),
+                new BenchmarkQuery("гинкго и варфарин риск кровотечения", "INTERACTION", List.of("Гинкго", "варфарин", "кровотечен")),
+                new BenchmarkQuery("ромашка облегчает спазмы желудка", "INDICATION", List.of("Ромашка", "спазм", "ЖКТ")),
+                new BenchmarkQuery("шүйгіншөп ұйқыны жақсартуға көмектесе ме", "INDICATION", List.of("Валериана", "сна", "ұйқы")),
+                new BenchmarkQuery("жөтелге қарсы тимьян мен мияның әсері", "INDICATION", List.of("Тимьян", "Солодка", "кашл")),
+                new BenchmarkQuery("шайқурай күн сәулесіне сезімталдық тудыра ма", "CONTRAINDICATION", List.of("Зверобой", "солнц", "Фотосенсибилизация")),
+                new BenchmarkQuery("жоғары қан қысымында мияны қолдануға бола ма", "CONTRAINDICATION", List.of("Солодка", "давлени", "гипертензи")),
+                new BenchmarkQuery("гинкго мен аспирин қан кету қаупін арттыра ма", "INTERACTION", List.of("Гинкго", "аспирин", "кровотечен")),
+                new BenchmarkQuery("түймедақ асқазан түйілуіне көмектесе ме", "INDICATION", List.of("Ромашка", "спазм", "ЖКТ")),
+                new BenchmarkQuery("сүтті ошағанның бауырға пайдасы", "INDICATION", List.of("Расторопша", "печен", "бауыр")),
+                new BenchmarkQuery("тромбофлебит кезінде қалақайды қолдану", "CONTRAINDICATION", List.of("Крапива", "Тромбофлебит", "варикоз")),
+                new BenchmarkQuery("Which medicinal plant is used for sleep and anxiety?", "INDICATION", List.of("Валериана", "сна", "тревоге")),
+                new BenchmarkQuery("Expectorant herbs for cough and bronchitis", "INDICATION", List.of("Тимьян", "Солодка", "бронхит")),
+                new BenchmarkQuery("Can St John's wort increase sun sensitivity?", "CONTRAINDICATION", List.of("Зверобой", "Фотосенсибилизация", "солнц")),
+                new BenchmarkQuery("Is licorice appropriate for people with hypertension?", "CONTRAINDICATION", List.of("Солодка", "гипертензи", "давлени")),
+                new BenchmarkQuery("Does St John's wort interact with antidepressants?", "INTERACTION", List.of("Зверобой", "антидепрессант", "серотонин")),
+                new BenchmarkQuery("Ginkgo and aspirin bleeding interaction", "INTERACTION", List.of("Гинкго", "аспирин", "кровотечен")),
+                new BenchmarkQuery("Chamomile for stomach cramps", "INDICATION", List.of("Ромашка", "спазм", "ЖКТ")),
+                new BenchmarkQuery("Milk thistle and liver support", "INDICATION", List.of("Расторопша", "печен", "гепатоз"))
         );
 
         double totalPrecisionAt5 = 0.0;
@@ -174,7 +199,7 @@ public class SearchQualityBenchmarkTest {
         int totalQueries = benchmarkSet.size();
 
         System.out.println("=========================================================================================");
-        System.out.println("                   РЕЗУЛЬТАТЫ БЕНЧМАРКА КАЧЕСТВА ПОИСКА (25 ТЕСТОВЫХ ЗАПРОСОВ)           ");
+        System.out.println("                   РЕЗУЛЬТАТЫ БЕНЧМАРКА КАЧЕСТВА ПОИСКА (50 ТЕСТОВЫХ ЗАПРОСОВ)           ");
         System.out.println("=========================================================================================");
         System.out.printf("%-35s | %-12s | %-10s | %-8s | %-6s\n", "Запрос", "Интент", "Интент OK", "P@5", "RR");
         System.out.println("-----------------------------------------------------------------------------------------");

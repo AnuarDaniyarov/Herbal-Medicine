@@ -53,6 +53,9 @@ export class AssistantPage implements OnInit {
   ];
 
   answerModeDescription(response: AssistantResponse): string {
+    if (response.status === 'GENERAL_ANSWER') {
+      return 'Общий ответ языковой модели: база знаний не нашла подтверждённых источников. Проверьте факты отдельно.';
+    }
     if (response.answerMode === 'LLM_RAG') {
       return 'Ответ сгенерирован языковой моделью по найденным утверждениям; проверьте цитаты.';
     }

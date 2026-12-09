@@ -13,6 +13,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 import org.slf4j.Logger;
@@ -47,17 +48,26 @@ public class ApiExceptionHandler {
                 request, List.of(new FieldError(exception.getName(), "Invalid value")));
     }
 
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiError> handleResourceNotFound(NoResourceFoundException exception,
+                                                            HttpServletRequest request) {
+        return response(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found", request, List.of());
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiError> handleStatus(ResponseStatusException exception, HttpServletRequest request) {
         HttpStatusCode status = exception.getStatusCode();
-        String code = "SELF_REVIEW_FORBIDDEN".equals(exception.getReason()) ? "SELF_REVIEW_FORBIDDEN" : switch (status.value()) {
+        String reason = Objects.requireNonNullElse(exception.getReason(), "Request failed");
+        String code = reason.startsWith("MODEL_NOT_LOADED:") ? "MODEL_NOT_LOADED"
+                : reason.startsWith("UNSUPPORTED_ACTIVITY:") ? "UNSUPPORTED_ACTIVITY"
+                : "SELF_REVIEW_FORBIDDEN".equals(reason) ? "SELF_REVIEW_FORBIDDEN" : switch (status.value()) {
             case 400 -> "INVALID_REQUEST";
             case 404 -> "NOT_FOUND";
             case 409 -> "DATA_CONFLICT";
             case 429 -> "TOO_MANY_REQUESTS";
             default -> "REQUEST_FAILED";
         };
-        String message = Objects.requireNonNullElse(exception.getReason(), "Request failed");
+        String message = reason.replaceFirst("^(MODEL_NOT_LOADED|UNSUPPORTED_ACTIVITY):\\s*", "");
         ResponseEntity<ApiError> response = response(status, code, message, request, List.of());
         if (exception instanceof RateLimitExceededException limited) {
             return ResponseEntity.status(status)

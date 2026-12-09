@@ -1,8 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../core/api.service';
-import { Assay } from '../core/api.models';
+import { ActivityMeasurement, Assay, CompoundSummary } from '../core/api.models';
+import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 const ACHE_ACTIVITY = 'imppat_ic50_e662faf14ac2';
 
@@ -10,32 +12,75 @@ const ACHE_ACTIVITY = 'imppat_ic50_e662faf14ac2';
 export class PredictionPage {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   readonly assays = signal<Assay[]>([]);
+  readonly compoundMatches = signal<CompoundSummary[]>([]);
+  readonly selectedCompound = signal<CompoundSummary | null>(null);
+  readonly databaseMeasurements = signal<ActivityMeasurement[]>([]);
   readonly error = signal('');
   readonly loading = signal(false);
+  readonly compoundQuery = new FormControl('', { nonNullable: true });
   readonly form = inject(FormBuilder).nonNullable.group({
     smiles: ['', [Validators.required, Validators.maxLength(2000)]],
-    activityCode: ['demo', Validators.required],
+    activityCode: [ACHE_ACTIVITY, Validators.required],
   });
 
   constructor() {
-    const compoundId = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('compoundId'));
+    this.compoundQuery.valueChanges.pipe(
+      debounceTime(250),
+      distinctUntilChanged(),
+      switchMap(query => query.trim().length < 2
+        ? of([] as CompoundSummary[])
+        : this.api.compounds({ query: query.trim(), page: 0, size: 8 }).pipe(
+            map(page => page.content),
+            catchError(() => of([] as CompoundSummary[]))
+          )),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(compounds => this.compoundMatches.set(compounds));
+
+    this.form.controls.smiles.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(smiles => {
+      const selected = this.selectedCompound();
+      if (selected && smiles.trim() !== selected.canonicalSmiles) {
+        this.selectedCompound.set(null);
+        this.databaseMeasurements.set([]);
+        this.compoundQuery.setValue('', { emitEvent: false });
+      }
+    });
+
+    const route = inject(ActivatedRoute);
+    const compoundId = Number(route.snapshot.queryParamMap.get('compoundId'));
     this.api.assays().subscribe({
       next: (assays) => {
-        const supported = assays.filter((assay) => assay.activityCode === 'demo' || assay.activityCode === ACHE_ACTIVITY);
+        const supported = assays.filter((assay) => assay.activityCode === ACHE_ACTIVITY);
         this.assays.set(supported);
-        this.form.controls.activityCode.setValue(
-          supported.some((assay) => assay.activityCode === ACHE_ACTIVITY) ? ACHE_ACTIVITY : 'demo',
-        );
+        if (supported.length) this.form.controls.activityCode.setValue(ACHE_ACTIVITY);
+        else this.error.set('Сейчас доступен только исследовательский baseline для человеческой AChE IC50, но он не зарегистрирован в базе.');
       },
       error: () => this.error.set('Не удалось загрузить список доступных типов оценки.'),
     });
     if (compoundId > 0) {
       this.api.compound(compoundId).subscribe({
-        next: (compound) => this.form.controls.smiles.setValue(compound.canonicalSmiles),
+        next: compound => this.selectCompound(compound),
         error: (err) => this.error.set(err.error?.message || 'Не удалось загрузить структуру соединения.'),
       });
     }
+  }
+
+  selectCompound(compound: CompoundSummary): void {
+    this.selectedCompound.set(compound);
+    this.compoundMatches.set([]);
+    this.compoundQuery.setValue(compound.name, { emitEvent: false });
+    this.form.controls.smiles.setValue(compound.canonicalSmiles);
+    this.api.measurements(compound.id).subscribe({
+      next: measurements => this.databaseMeasurements.set(measurements),
+      error: () => this.databaseMeasurements.set([])
+    });
+  }
+
+  clearCompound(): void {
+    this.selectedCompound.set(null);
+    this.databaseMeasurements.set([]);
+    this.compoundQuery.setValue('');
   }
 
   submit(): void {
@@ -43,9 +88,16 @@ export class PredictionPage {
       this.form.markAllAsTouched();
       return;
     }
+    if (this.form.controls.activityCode.value !== ACHE_ACTIVITY) {
+      this.error.set('Выберите поддерживаемую оценку AChE IC50.');
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
-    this.api.predict(this.form.getRawValue()).subscribe({
+    this.api.predict({
+      ...this.form.getRawValue(),
+      ...(this.selectedCompound() ? { compoundId: this.selectedCompound()!.id } : {})
+    }).subscribe({
       next: (result) => this.router.navigate(['/predictions', result.predictionId]),
       error: (error) => {
         this.error.set(error.error?.message || 'Не удалось получить оценку.');
