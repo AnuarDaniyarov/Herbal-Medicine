@@ -33,6 +33,11 @@ services:
       ASSISTANT_LLM_API_KEY: ${ASSISTANT_LLM_API_KEY:-}
       SEARCH_EMBEDDING_URL: ${SEARCH_EMBEDDING_URL:-}
       SEARCH_EMBEDDING_MODEL_ID: ${SEARCH_EMBEDDING_MODEL_ID:-intfloat/multilingual-e5-small}
+      # Defaults to false: with no SEARCH_EMBEDDING_URL the offline fallback embedder is
+      # used, and it was measured to pull irrelevant claims ahead of correct keyword
+      # matches. Set it to true together with a real embedding service.
+      SEARCH_VECTOR_ENABLED: ${SEARCH_VECTOR_ENABLED:-false}
+      APP_MODEL_PATH: ${APP_MODEL_PATH:-./data/processed/ache-baseline-model.json}
       SERVER_PORT: 8081
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
     volumes:
@@ -48,6 +53,18 @@ services:
       timeout: 5s
       retries: 12
       start_period: 45s
+
+  # Retrains the AChE baseline and rewrites the artifact and metrics.json.
+  # Not part of the running stack; start it on demand:
+  #   docker compose --profile train run --rm trainer
+  # The mount is read-write, unlike the app's, because this writes the artifact.
+  trainer:
+    build:
+      context: .
+      target: trainer
+    profiles: ["train"]
+    volumes:
+      - ./data/processed:/workspace/data/processed
 
   web:
     build: ./frontend

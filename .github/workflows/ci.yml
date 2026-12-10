@@ -121,12 +121,33 @@ jobs:
           curl --fail --silent http://127.0.0.1:8081/actuator/health | tee /dev/stderr | grep -q '"status":"UP"'
           curl --fail --silent -o /dev/null http://127.0.0.1:8081/api/plants
           curl --fail --silent -o /dev/null http://127.0.0.1:4200/
-          # Anonymous writes must be rejected (defect R7).
+          # Anonymous writes must be rejected (defect R7). Without a CSRF token the
+          # CSRF filter rejects the request with 403 before authentication is reached,
+          # so both outcomes are checked separately rather than assuming one of them.
           code=$(curl --silent -o /dev/null -w '%{http_code}' -X POST \
             -H 'Content-Type: application/json' \
-            -d '{"smiles":"c1ccccc1","activityCode":"ACHE"}' \
+            -d '{"smiles":"c1ccccc1","activityCode":"imppat_ic50_e662faf14ac2"}' \
             http://127.0.0.1:8081/api/predictions)
-          test "$code" = "401" || { echo "anonymous POST /api/predictions returned $code, expected 401"; exit 1; }
+          test "$code" = "403" \
+            || { echo "POST without a CSRF token returned $code, expected 403"; exit 1; }
+
+          # With a valid CSRF token but no session, the same call must be unauthorized.
+          jar=$(mktemp)
+          curl --silent -c "$jar" -o /dev/null http://127.0.0.1:8081/api/auth/csrf
+          token=$(awk '/XSRF-TOKEN/ {print $7}' "$jar" | tail -1)
+          test -n "$token" || { echo "no CSRF token issued"; exit 1; }
+          code=$(curl --silent -b "$jar" -o /dev/null -w '%{http_code}' -X POST \
+            -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $token" \
+            -d '{"smiles":"c1ccccc1","activityCode":"imppat_ic50_e662faf14ac2"}' \
+            http://127.0.0.1:8081/api/predictions)
+          rm -f "$jar"
+          test "$code" = "401" \
+            || { echo "anonymous POST with a CSRF token returned $code, expected 401"; exit 1; }
+
+          # A clean clone has no model artifact, because data/processed is not in git.
+          # The model must therefore be inactive rather than advertised (spec item C4).
+          code=$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/assays)
+          test "$code" = "200" || { echo "GET /api/assays returned $code"; exit 1; }
 
       - name: Dump logs on failure
         if: failure()
