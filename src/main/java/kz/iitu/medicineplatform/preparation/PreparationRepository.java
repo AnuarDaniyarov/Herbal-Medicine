@@ -9,10 +9,11 @@ import kz.iitu.medicineplatform.knowledge.ReviewStatus;
 
 public interface PreparationRepository extends JpaRepository<Preparation, Long> {
     @org.springframework.data.jpa.repository.Query("""
-            select count(p), coalesce(sum(case when p.reviewStatus = :status then 1 else 0 end), 0)
+            select count(p) as total,
+                   coalesce(sum(case when p.reviewStatus = :status then 1 else 0 end), 0) as matching
             from Preparation p
             """)
-    Object[] countAndReviewStatus(
+    kz.iitu.medicineplatform.api.ReviewStatusCounts countAndReviewStatus(
             @org.springframework.data.repository.query.Param("status") kz.iitu.medicineplatform.knowledge.ReviewStatus status);
 
     @Query("""

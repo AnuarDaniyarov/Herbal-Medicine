@@ -8,10 +8,12 @@ import org.springframework.data.repository.query.Param;
 
 public interface PlantRepository extends JpaRepository<Plant, Long> {
     @org.springframework.data.jpa.repository.Query("""
-            select count(p), coalesce(sum(case when lower(p.reviewStatus) = lower(:status) then 1 else 0 end), 0)
+            select count(p) as total,
+                   coalesce(sum(case when lower(p.reviewStatus) = lower(:status) then 1 else 0 end), 0) as matching
             from Plant p
             """)
-    Object[] countAndReviewStatus(@org.springframework.data.repository.query.Param("status") String status);
+    kz.iitu.medicineplatform.api.ReviewStatusCounts countAndReviewStatus(
+            @org.springframework.data.repository.query.Param("status") String status);
 
 
     @Query("""

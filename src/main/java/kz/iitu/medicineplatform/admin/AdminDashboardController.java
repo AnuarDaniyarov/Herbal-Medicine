@@ -50,14 +50,14 @@ public class AdminDashboardController {
     @GetMapping("/stats")
     @Operation(summary = "Get platform overview metrics and database entity counts")
     public PlatformStats stats() {
-        Object[] plantCounts = plants.countAndReviewStatus("VERIFIED");
-        long totalPlants = ((Number) plantCounts[0]).longValue();
-        long verifiedPlants = ((Number) plantCounts[1]).longValue();
+        var plantCounts = plants.countAndReviewStatus("VERIFIED");
+        long totalPlants = plantCounts.getTotal();
+        long verifiedPlants = plantCounts.getMatching();
 
         long totalCompounds = compounds.count();
-        Object[] preparationCounts = preparations.countAndReviewStatus(ReviewStatus.VERIFIED);
-        long totalPreparations = ((Number) preparationCounts[0]).longValue();
-        long verifiedPreparations = ((Number) preparationCounts[1]).longValue();
+        var preparationCounts = preparations.countAndReviewStatus(ReviewStatus.VERIFIED);
+        long totalPreparations = preparationCounts.getTotal();
+        long verifiedPreparations = preparationCounts.getMatching();
 
         Map<ReviewStatus, Long> claimCounts = new java.util.EnumMap<>(ReviewStatus.class);
         for (Object[] row : claims.countGroupedByReviewStatus()) {
