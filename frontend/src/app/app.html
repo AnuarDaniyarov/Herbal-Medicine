@@ -2,7 +2,7 @@
   <button class="menu-toggle" type="button" (click)="toggleSidebar()" [attr.aria-expanded]="sidebarOpen()" aria-controls="app-sidebar" [attr.aria-label]="sidebarOpen() ? 'Закрыть навигацию' : 'Открыть навигацию'">
     <span></span><span></span><span></span>
   </button>
-  <a class="brand" routerLink="/" aria-label="Herbarium AI — на главную"><span class="brand-mark">✳</span> Herbarium<span>AI</span></a>
+  <a class="brand" routerLink="/" aria-label="Herbarium AI — на главную"><span class="brand-mark" aria-hidden="true"></span>Herbarium<span>AI</span></a>
   <span class="topbar-caption">Исследовательская платформа</span>
 </header>
 
@@ -11,18 +11,18 @@
 }
 <aside id="app-sidebar" class="app-sidebar" [class.open]="sidebarOpen()" [attr.aria-hidden]="!sidebarOpen()" aria-label="Боковая навигация">
   <div class="sidebar-heading">
-    <a class="brand" routerLink="/" (click)="closeSidebar()" aria-label="Herbarium AI — на главную"><span class="brand-mark">✳</span> Herbarium<span>AI</span></a>
+    <a class="brand" routerLink="/" (click)="closeSidebar()" aria-label="Herbarium AI — на главную"><span class="brand-mark" aria-hidden="true"></span>Herbarium<span>AI</span></a>
     <button class="sidebar-close" type="button" (click)="closeSidebar()" aria-label="Закрыть меню">×</button>
   </div>
   <nav class="sidebar-nav" aria-label="Основная навигация">
-    <a class="nav-link" routerLink="/search" routerLinkActive="active" (click)="closeSidebar()"><span>⌕</span>Поиск</a>
-    <a class="nav-link" routerLink="/assistant" routerLinkActive="active" (click)="closeSidebar()"><span>✳</span>AI-ассистент</a>
-    <a class="nav-link" routerLink="/plants" routerLinkActive="active" (click)="closeSidebar()"><span>❋</span>Растения</a>
-    <a class="nav-link" routerLink="/preparations" routerLinkActive="active" (click)="closeSidebar()"><span>▤</span>Препараты</a>
-    <a class="nav-link" routerLink="/compounds" routerLinkActive="active" (click)="closeSidebar()"><span>◈</span>Соединения</a>
-    <a class="nav-link" routerLink="/prediction" routerLinkActive="active" (click)="closeSidebar()"><span>⌁</span>AI-оценка</a>
-    <a class="nav-link" routerLink="/comparison" routerLinkActive="active" (click)="closeSidebar()"><span>⇄</span>Сравнение <span class="count">{{ selection.count() }}</span></a>
-    <a class="nav-link" routerLink="/methodology" routerLinkActive="active" (click)="closeSidebar()"><span>ⓘ</span>Методология</a>
+    <a class="nav-link" routerLink="/search" routerLinkActive="active" (click)="closeSidebar()">Поиск</a>
+    <a class="nav-link" routerLink="/assistant" routerLinkActive="active" (click)="closeSidebar()">AI-ассистент</a>
+    <a class="nav-link" routerLink="/plants" routerLinkActive="active" (click)="closeSidebar()">Растения</a>
+    <a class="nav-link" routerLink="/preparations" routerLinkActive="active" (click)="closeSidebar()">Препараты</a>
+    <a class="nav-link" routerLink="/compounds" routerLinkActive="active" (click)="closeSidebar()">Соединения</a>
+    <a class="nav-link" routerLink="/prediction" routerLinkActive="active" (click)="closeSidebar()">AI-оценка</a>
+    <a class="nav-link" routerLink="/comparison" routerLinkActive="active" (click)="closeSidebar()">Сравнение<span class="count">{{ selection.count() }}</span></a>
+    <a class="nav-link" routerLink="/methodology" routerLinkActive="active" (click)="closeSidebar()">Методология</a>
   </nav>
   <div class="sidebar-divider"></div>
   <div class="account-nav">

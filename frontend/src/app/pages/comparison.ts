@@ -65,10 +65,43 @@ export class ComparisonPage {
         this.loading.set(false);
       },
       error: (error) => {
-        this.error.set(error.error?.message ?? error.error?.detail ?? error.message ?? 'Не удалось выполнить сравнение.');
+        const message = error.error?.message ?? error.error?.detail ?? error.message ?? '';
+        const stale = this.staleIdsFrom(message);
+        if (stale.length) {
+          // The saved selection points at compounds this database does not have,
+          // which happens when the catalogue was reimported. Drop them instead of
+          // leaving the page stuck on a technical 404.
+          const removed = this.selection.forget(stale);
+          const left = this.selection.count();
+          this.error.set(
+            `Из сохранённого выбора удалено ${removed.length} ${this.plural(removed.length)}: в текущем каталоге их больше нет. `
+            + (left >= 2
+              ? `Осталось кандидатов: ${left}. Нажмите «Сравнить кандидатов» ещё раз.`
+              : 'Выберите кандидатов в каталоге соединений заново.')
+          );
+        } else {
+          this.error.set(message || 'Не удалось выполнить сравнение.');
+        }
         this.loading.set(false);
       },
     });
+  }
+
+  /** Reads the ids out of the backend's "Unknown compound IDs: [1, 2]" message. */
+  private staleIdsFrom(message: string): number[] {
+    const match = /Unknown compound IDs:\s*\[([^\]]*)\]/i.exec(message ?? '');
+    if (!match) return [];
+    return match[1]
+      .split(',')
+      .map((part) => Number(part.trim()))
+      .filter((id) => Number.isInteger(id) && id > 0);
+  }
+
+  private plural(count: number): string {
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+    if (mod10 === 1 && mod100 !== 11) return 'кандидата';
+    return 'кандидатов';
   }
 
   clear(): void {

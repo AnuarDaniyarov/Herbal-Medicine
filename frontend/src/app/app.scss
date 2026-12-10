@@ -1,6 +1,6 @@
 :host { display:block; }
 .topbar { position:sticky; top:0; z-index:10; display:flex; align-items:center; justify-content:space-between; padding:16px max(calc((100vw - 1120px)/2),24px); background:#fff; border-bottom:1px solid #e4e8e5; }
-.brand { font-weight:800; font-size:20px; color:#1c3c39; text-decoration:none; letter-spacing:-.04em; display:flex;align-items:center;gap:7px}.brand>span:last-child { color:#55a493; }.brand-mark{font-size:17px;color:#548e82}
+.brand { font-weight:800; font-size:20px; color:#1c3c39; text-decoration:none; letter-spacing:-.04em; display:flex;align-items:center;gap:7px}.brand>span:last-child { color:#55a493; }.brand-mark{width:9px;height:9px;border-radius:3px;background:linear-gradient(135deg,#6fb3a1,#2f7366);flex:0 0 auto;margin-right:9px}
 nav { display:flex; gap:21px; align-items:center; } nav a { color:#52635a; text-decoration:none; font-size:13px; } nav a.active, nav a:hover { color:#2a7569; }
 .count { background:#e8f3ef; border-radius:99px; padding:2px 7px; color:#2b7167; }
 .app-main { min-height:calc(100vh - 120px); }.footer { max-width:1120px; margin:0 auto; padding:24px; color:#718078; font-size:11px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid #e7ebe4}.footer a{color:#4c7654;text-decoration:none}
@@ -21,7 +21,9 @@ nav { display:flex; gap:21px; align-items:center; } nav a { color:#52635a; text-
 .sidebar-nav,.account-nav{display:grid;gap:5px;align-content:start}
 .sidebar-nav{padding:18px 0}
 .sidebar-nav .nav-link,.account-nav .nav-link{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:9px;color:#435a50;font-size:14px;text-decoration:none}
-.sidebar-nav .nav-link>span:first-child{width:20px;color:#568b7e;text-align:center;font-size:16px}
+.sidebar-nav .nav-link{position:relative}
+.sidebar-nav .nav-link::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:2px;height:0;border-radius:2px;background:#2f8375;transition:height .16s ease}
+.sidebar-nav .nav-link.active::before{height:17px}
 .sidebar-nav .nav-link.active,.account-nav .nav-link.active,.sidebar-nav .nav-link:hover,.account-nav .nav-link:hover{background:#edf5f0;color:#246e61}
 .sidebar-divider{height:1px;margin:2px 0 15px;background:#edf1ed}
 .account-nav{gap:7px}.account-name{padding:5px 12px}.account-button{margin:5px 12px 0;text-align:left}

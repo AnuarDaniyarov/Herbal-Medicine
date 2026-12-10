@@ -30,7 +30,7 @@
 
     <div style="margin-bottom: 24px; display: flex; justify-content: flex-end;">
       <button type="button" class="btn secondary" [disabled]="reindexing()" (click)="reindex()">
-        {{ reindexing() ? 'Выполняется индексация pgvector…' : '⚡ Переиндексировать pgvector-эмбеддинги' }}
+        {{ reindexing() ? 'Выполняется индексация pgvector…' : 'Переиндексировать pgvector-эмбеддинги' }}
       </button>
     </div>
   }
