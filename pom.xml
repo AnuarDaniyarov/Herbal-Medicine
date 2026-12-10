@@ -28,6 +28,10 @@
     </scm>
     <properties>
         <java.version>21</java.version>
+        <!-- Chemistry Development Kit: structure parsing, standardization, circular
+             fingerprints and Murcko scaffolds. Chosen over Python/RDKit so that
+             training and inference stay in one language and one deployable. -->
+        <cdk.version>2.14.1</cdk.version>
     </properties>
     <dependencies>
         <dependency>
@@ -121,6 +125,42 @@
             <artifactId>pgvector</artifactId>
             <version>0.1.6</version>
             <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-smiles</artifactId>
+            <version>${cdk.version}</version>
+        </dependency>
+        <!-- Provides SilentChemObjectBuilder: the non-notifying object model, which is
+             what a batch/server workload wants (the "data" builder fires change events). -->
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-silent</artifactId>
+            <version>${cdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-standard</artifactId>
+            <version>${cdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-fingerprint</artifactId>
+            <version>${cdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-fragment</artifactId>
+            <version>${cdk.version}</version>
+        </dependency>
+        <!-- Ships org/openscience/cdk/dict/data/cdk-atom-types.owl. Without it
+             CDKAtomTypeMatcher finds no atom types, so atom-type perception fails and
+             MurckoFragmenter returns no scaffolds: the scaffold split would silently
+             degrade into a random one. -->
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-atomtype</artifactId>
+            <version>${cdk.version}</version>
         </dependency>
     </dependencies>
 

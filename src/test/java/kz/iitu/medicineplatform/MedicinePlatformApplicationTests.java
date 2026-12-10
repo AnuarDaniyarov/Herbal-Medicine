@@ -333,7 +333,12 @@ class MedicinePlatformApplicationTests {
                 .andExpect(jsonPath("$.uncertainty").doesNotExist())
                 .andExpect(jsonPath("$.modelExecutionType").value("ML_BASELINE"))
                 .andExpect(jsonPath("$.modelDatasetDescription", org.hamcrest.Matchers.containsString("58 train, 16 random holdout")))
-                .andExpect(jsonPath("$.warning", org.hamcrest.Matchers.containsString("not scaffold split")))
+                // The warning is assembled from the artifact's metrics.json (spec item C4).
+                // This fixture is a schema 1 artifact with no metrics file, so the response
+                // must quote no performance figure and must say which artifact scored it.
+                .andExpect(jsonPath("$.warning", org.hamcrest.Matchers.containsString("No metrics file")))
+                .andExpect(jsonPath("$.warning", org.hamcrest.Matchers.containsString("retired n-gram artifact")))
+                .andExpect(jsonPath("$.confidenceLevel").value("EXPLORATORY"))
                 .andExpect(jsonPath("$.predictionId").exists());
 
         long id = predictions.findAll().getFirst().getId();

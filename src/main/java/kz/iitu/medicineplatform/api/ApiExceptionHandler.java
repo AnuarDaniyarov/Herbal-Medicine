@@ -54,6 +54,12 @@ public class ApiExceptionHandler {
         return response(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found", request, List.of());
     }
 
+    @ExceptionHandler(kz.iitu.medicineplatform.prediction.InvalidSmilesException.class)
+    public ResponseEntity<ApiError> handleInvalidSmiles(
+            kz.iitu.medicineplatform.prediction.InvalidSmilesException exception, HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "INVALID_SMILES", exception.getMessage(), request, List.of());
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiError> handleStatus(ResponseStatusException exception, HttpServletRequest request) {
         HttpStatusCode status = exception.getStatusCode();
