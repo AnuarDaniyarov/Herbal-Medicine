@@ -104,6 +104,18 @@ public class KnowledgeClaim {
         this.reviewedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
+    /**
+     * Marks the claim as compiled from its cited source without an expert review.
+     * No reviewer or timestamp is recorded, because none exists: inventing one is
+     * exactly what defect R1 was about.
+     */
+    public void markSourceCited() {
+        this.reviewStatus = ReviewStatus.SOURCE_CITED;
+        this.reviewedBy = null;
+        this.reviewedAt = null;
+        this.reviewNote = null;
+    }
+
     public void resetVerification() {
         this.reviewStatus = ReviewStatus.PENDING;
         this.reviewedBy = null;

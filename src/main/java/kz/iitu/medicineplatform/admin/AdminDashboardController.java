@@ -68,6 +68,7 @@ public class AdminDashboardController {
         long pendingClaims = claimCounts.getOrDefault(ReviewStatus.PENDING, 0L);
         long unverifiedClaims = claimCounts.getOrDefault(ReviewStatus.UNVERIFIED, 0L);
         long rejectedClaims = claimCounts.getOrDefault(ReviewStatus.REJECTED, 0L);
+        long sourceCitedClaims = claimCounts.getOrDefault(ReviewStatus.SOURCE_CITED, 0L);
 
         long totalSources = sources.count();
         long totalUsers = users.count();
@@ -86,6 +87,7 @@ public class AdminDashboardController {
                 verifiedPreparations,
                 totalClaims,
                 verifiedClaims,
+                sourceCitedClaims,
                 pendingClaims,
                 unverifiedClaims,
                 rejectedClaims,
@@ -113,6 +115,7 @@ public class AdminDashboardController {
             long verifiedPreparations,
             long totalClaims,
             long verifiedClaims,
+            long sourceCitedClaims,
             long pendingClaims,
             long unverifiedClaims,
             long rejectedClaims,

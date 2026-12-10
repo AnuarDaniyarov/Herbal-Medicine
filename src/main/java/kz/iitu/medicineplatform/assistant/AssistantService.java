@@ -39,7 +39,7 @@ public class AssistantService {
     private static final Set<String> STOP_WORDS = Set.of("что", "это", "как", "для", "при", "есть", "можно",
             "какие", "какой", "какая", "про", "или", "the", "what", "with", "from", "and", "for");
     private static final String SAFETY_NOTICE = SafetyPolicy.SAFETY_NOTICE;
-    private static final String NO_EVIDENCE = "В проверенной базе знаний нет подходящих сведений. Я не буду дополнять ответ догадками.";
+    private static final String NO_EVIDENCE = "В базе знаний нет подходящих сведений с указанием источника. Я не буду дополнять ответ догадками.";
 
     private final AssistantConversationRepository conversations;
     private final AssistantMessageRepository messages;
@@ -50,6 +50,7 @@ public class AssistantService {
     private final EmbeddingService embeddingService;
     private final EmbeddingIndexer embeddingIndexer;
     private final TransactionTemplate transactionTemplate;
+    private final kz.iitu.medicineplatform.search.SearchTermAnalyzer termAnalyzer;
 
     @Value("${search.vector.enabled:false}")
     private boolean vectorSearchEnabled;
@@ -59,7 +60,8 @@ public class AssistantService {
                             AssistantAnswerGenerator generator, SourceExtractiveAnswerGenerator extractiveFallback,
                             EmbeddingService embeddingService,
                             org.springframework.beans.factory.ObjectProvider<EmbeddingIndexer> indexerProvider,
-                            PlatformTransactionManager transactionManager) {
+                            PlatformTransactionManager transactionManager,
+                            kz.iitu.medicineplatform.search.SearchTermAnalyzer termAnalyzer) {
         this.conversations = conversations;
         this.messages = messages;
         this.messageSources = messageSources;
@@ -69,6 +71,7 @@ public class AssistantService {
         this.embeddingService = embeddingService;
         this.embeddingIndexer = indexerProvider.getIfAvailable();
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.termAnalyzer = termAnalyzer;
     }
 
     private record PreparedTurn(Long conversationId, List<KnowledgeClaimResponse> evidence, AssistantResponse earlyResponse) {}
@@ -146,9 +149,20 @@ public class AssistantService {
                     finalGenerated.answer(), "EVIDENCE_FOUND"));
 
             List<AssistantResponse.Citation> citations = new ArrayList<>();
+            // uq_assistant_message_source is unique on (message_id, source_id, source_locator).
+            // Two cited claims can legitimately share a source and a page — e.g. the valerian
+            // claims that both cite "Фармакопея РФ IV, ст. ФС.2.5.0007.15" — so the provenance
+            // row is written once per source+locator while both claims stay in the citations.
+            Set<String> storedSourceKeys = new java.util.HashSet<>();
             for (KnowledgeClaimResponse claim : evidence) {
                 if (!finalGenerated.citedClaimIds().contains(claim.id())) continue;
-                messageSources.save(new AssistantMessageSource(responseMsg, sourceFor(claim), claim.sourceLocator(), claim.claimText()));
+                kz.iitu.medicineplatform.source.DataSource claimSource = sourceFor(claim);
+                String sourceKey = (claimSource == null ? "null" : claimSource.getId())
+                        + "|" + nullToEmpty(claim.sourceLocator());
+                if (storedSourceKeys.add(sourceKey)) {
+                    messageSources.save(new AssistantMessageSource(responseMsg, claimSource,
+                            claim.sourceLocator(), claim.claimText()));
+                }
                 String subject = claim.plantName() != null ? claim.plantName() : claim.preparationName();
                 String claimTypeStr = claim.claimType() != null ? claim.claimType().name() : null;
                 citations.add(new AssistantResponse.Citation(claim.id(), claim.title(), claim.claimText(), subject,
@@ -192,13 +206,17 @@ public class AssistantService {
     }
 
     private List<KnowledgeClaimResponse> retrieve(String normalizedQuestion) {
-        Set<String> terms = tokensFromNormalized(normalizedQuestion);
+        // Stemmed query terms, shared with the unified search (B2). Without stemming an
+        // inflected name such as "валерианы" matches neither "Валериана" via LIKE nor the
+        // claim's name tokens by equality, so the assistant found nothing for most questions.
+        List<String> terms = termAnalyzer.queryTerms(normalizedQuestion);
         if (terms.isEmpty()) return List.of();
 
         // 1. Полнотекстовый / ключевой поиск
         LinkedHashSet<KnowledgeClaim> keywordCandidates = new LinkedHashSet<>();
         for (String term : terms) {
-            keywordCandidates.addAll(claims.searchVerifiedCandidates(ReviewStatus.VERIFIED, term, PageRequest.of(0, 15)));
+            keywordCandidates.addAll(claims.searchPublishableCandidates(
+                    ReviewStatus.PUBLISHABLE, term, PageRequest.of(0, 15)));
             if (keywordCandidates.size() >= 30) break;
         }
 
@@ -215,7 +233,8 @@ public class AssistantService {
                 }
                 sb.append(']');
                 vectorCandidates = claims.findNearestByEmbedding(
-                        ReviewStatus.VERIFIED.name(), embeddingService.modelId(), sb.toString(), PageRequest.of(0, 15));
+                        KnowledgeClaimRepository.publishableStatusNames(), embeddingService.modelId(),
+                        sb.toString(), PageRequest.of(0, 15));
             } catch (RuntimeException exception) {
                 log.warn("Assistant vector search unavailable; returning keyword matches: {}", exception.getMessage());
             }
@@ -256,7 +275,7 @@ public class AssistantService {
                 .toList();
     }
 
-    private boolean isKeywordMatchQualified(KnowledgeClaim claim, Set<String> queryTerms) {
+    private boolean isKeywordMatchQualified(KnowledgeClaim claim, java.util.Collection<String> queryTerms) {
         String plantNames = claim.getPlant() == null ? "" : String.join(" ",
                 nullToEmpty(claim.getPlant().getScientificName()),
                 nullToEmpty(claim.getPlant().getDisplayName()),
@@ -264,26 +283,17 @@ public class AssistantService {
                 nullToEmpty(claim.getPlant().getNameKk()),
                 nullToEmpty(claim.getPlant().getSynonyms()));
         String preparationName = claim.getPreparation() == null ? "" : nullToEmpty(claim.getPreparation().getName());
-        String nameText = Normalizer.normalize((plantNames + " " + preparationName).toLowerCase(Locale.ROOT), Normalizer.Form.NFKC);
-        Set<String> nameTokens = tokensFromNormalized(nameText);
+        Set<String> nameTokens = termAnalyzer.documentTokens(plantNames + " " + preparationName);
 
-        boolean matchesName = queryTerms.stream().anyMatch(nameTokens::contains);
-        if (matchesName) {
+        if (termAnalyzer.countMatches(queryTerms, nameTokens) > 0) {
             return true;
         }
 
         String allSearchable = String.join(" ", nullToEmpty(claim.getTitle()), nullToEmpty(claim.getClaimText()),
                 nullToEmpty(claim.getInteractionPartner()), plantNames, preparationName);
-        String normalized = Normalizer.normalize(allSearchable.toLowerCase(Locale.ROOT), Normalizer.Form.NFKC);
-        Set<String> allTokens = tokensFromNormalized(normalized);
+        Set<String> allTokens = termAnalyzer.documentTokens(allSearchable);
 
-        long matchCount = queryTerms.stream().filter(allTokens::contains).count();
-        return matchCount >= 2;
-    }
-
-    private Set<String> tokensFromNormalized(String normalized) {
-        return TOKEN_SPLIT.splitAsStream(normalized).filter(token -> token.length() > 2 && !STOP_WORDS.contains(token))
-                .collect(java.util.stream.Collectors.toSet());
+        return termAnalyzer.countMatches(queryTerms, allTokens) >= 2;
     }
 
     private String nullToEmpty(String value) {

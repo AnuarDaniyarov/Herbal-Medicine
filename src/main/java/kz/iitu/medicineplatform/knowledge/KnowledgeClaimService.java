@@ -43,21 +43,25 @@ public class KnowledgeClaimService {
     public PageResponse<KnowledgeClaimResponse> verifiedForPlant(long plantId, ClaimType type, Pageable pageable) {
         if (!plants.existsById(plantId)) throw notFound("Plant");
         var result = type == null
-                ? claims.findByPlant_IdAndReviewStatus(plantId, ReviewStatus.VERIFIED, pageable)
-                : claims.findByPlant_IdAndReviewStatusAndClaimType(plantId, ReviewStatus.VERIFIED, type, pageable);
+                ? claims.findByPlant_IdAndReviewStatusIn(plantId, ReviewStatus.PUBLISHABLE, pageable)
+                : claims.findByPlant_IdAndReviewStatusInAndClaimType(plantId, ReviewStatus.PUBLISHABLE, type, pageable);
         return PageResponse.from(result.map(KnowledgeClaimResponse::from));
     }
 
     public PageResponse<KnowledgeClaimResponse> verifiedForPreparation(long preparationId, ClaimType type, Pageable pageable) {
         if (!preparations.existsById(preparationId)) throw notFound("Preparation");
         var result = type == null
-                ? claims.findByPreparation_IdAndReviewStatus(preparationId, ReviewStatus.VERIFIED, pageable)
-                : claims.findByPreparation_IdAndReviewStatusAndClaimType(preparationId, ReviewStatus.VERIFIED, type, pageable);
+                ? claims.findByPreparation_IdAndReviewStatusIn(preparationId, ReviewStatus.PUBLISHABLE, pageable)
+                : claims.findByPreparation_IdAndReviewStatusInAndClaimType(preparationId, ReviewStatus.PUBLISHABLE,
+                        type, pageable);
         return PageResponse.from(result.map(KnowledgeClaimResponse::from));
     }
 
     public PageResponse<KnowledgeClaimResponse> reviewQueue(Pageable pageable) {
-        return PageResponse.from(claims.findByReviewStatusIn(List.of(ReviewStatus.UNVERIFIED, ReviewStatus.PENDING), pageable)
+        // SOURCE_CITED claims are served to users but still await a human expert,
+        // so they belong in the queue: promoting one to VERIFIED is the whole point.
+        return PageResponse.from(claims.findByReviewStatusIn(
+                        List.of(ReviewStatus.UNVERIFIED, ReviewStatus.PENDING, ReviewStatus.SOURCE_CITED), pageable)
                 .map(KnowledgeClaimResponse::from));
     }
 
@@ -129,7 +133,9 @@ public class KnowledgeClaimService {
                     oldSourceLocator, claim.getSourceLocator()));
         }
         if (changed) {
-            if (oldStatus == ReviewStatus.VERIFIED) {
+            // Editing the wording breaks the link to whatever was checked or cited,
+            // so a published claim drops out of the public API until it is re-reviewed.
+            if (oldStatus.publishable()) {
                 claim.resetVerification();
             }
             clearEmbedding(id);

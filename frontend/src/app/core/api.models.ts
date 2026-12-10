@@ -199,7 +199,16 @@ export interface LoginRequest {
 }
 
 export type ClaimType = 'INDICATION' | 'CONTRAINDICATION' | 'INTERACTION' | 'GENERAL_INFO';
-export type ReviewStatus = 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+export type ReviewStatus = 'UNVERIFIED' | 'PENDING' | 'SOURCE_CITED' | 'VERIFIED' | 'REJECTED';
+
+/** Human-readable label for a claim status. SOURCE_CITED must never read as verified. */
+export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
+  UNVERIFIED: 'Не проверено',
+  PENDING: 'Ожидает проверки',
+  SOURCE_CITED: 'По источнику, без экспертной проверки',
+  VERIFIED: 'Проверено экспертом',
+  REJECTED: 'Отклонено'
+};
 
 export interface KnowledgeClaim {
   id: number;

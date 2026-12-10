@@ -94,6 +94,56 @@ class KnowledgeClaimReviewIntegrityTest {
     }
 
     @Test
+    @DisplayName("D1: SOURCE_CITED claims are served publicly but are not marked verified")
+    void sourceCitedClaimsArePublishedWithoutBeingVerified() {
+        KnowledgeClaim claim = new KnowledgeClaim(testPlant, null, ClaimType.INDICATION,
+                "Cited title", "Cited claim text", null, testSource, "p. 7", author);
+        claim.markSourceCited();
+        claim = claimRepository.save(claim);
+
+        assertEquals(ReviewStatus.SOURCE_CITED, claim.getReviewStatus());
+        assertTrue(claim.getReviewStatus().publishable(), "a source-cited claim must reach the public API");
+        assertNotEquals(ReviewStatus.VERIFIED, claim.getReviewStatus());
+        // No reviewer may be invented for it.
+        assertNull(claim.getReviewedBy());
+        assertNull(claim.getReviewedAt());
+
+        var published = claimService.verifiedForPlant(testPlant.getId(), null,
+                org.springframework.data.domain.PageRequest.of(0, 10));
+        assertEquals(1, published.content().size());
+        assertEquals(ReviewStatus.SOURCE_CITED, published.content().get(0).reviewStatus());
+    }
+
+    @Test
+    @DisplayName("D1: editing a SOURCE_CITED claim withdraws it from the public API")
+    void editingSourceCitedClaimResetsStatusToPending() {
+        KnowledgeClaim claim = new KnowledgeClaim(testPlant, null, ClaimType.INDICATION,
+                "Cited title", "Cited claim text", null, testSource, "p. 7", author);
+        claim.markSourceCited();
+        claim = claimRepository.save(claim);
+
+        ClaimReviewRequest editRequest = new ClaimReviewRequest(null, null, null, "Reworded text", null, null);
+        KnowledgeClaimResponse updated = claimService.updateClaim(claim.getId(), editRequest, reviewer);
+
+        assertEquals(ReviewStatus.PENDING, updated.reviewStatus());
+        assertFalse(updated.reviewStatus().publishable());
+        assertEquals(1, revisionRepository.countByClaim_Id(claim.getId()));
+    }
+
+    @Test
+    @DisplayName("D1: SOURCE_CITED claims stay in the expert queue awaiting a real review")
+    void sourceCitedClaimRemainsInReviewQueue() {
+        KnowledgeClaim claim = new KnowledgeClaim(testPlant, null, ClaimType.INDICATION,
+                "Cited title", "Cited claim text", null, testSource, "p. 7", author);
+        claim.markSourceCited();
+        claimRepository.save(claim);
+
+        var queue = claimService.reviewQueue(org.springframework.data.domain.PageRequest.of(0, 10));
+        assertEquals(1, queue.content().size());
+        assertEquals(ReviewStatus.SOURCE_CITED, queue.content().get(0).reviewStatus());
+    }
+
+    @Test
     @DisplayName("Claim verification records the reviewer decision")
     void reviewCreatesAuditEntry() {
         KnowledgeClaim claim = claimRepository.save(new KnowledgeClaim(testPlant, null, ClaimType.INDICATION,

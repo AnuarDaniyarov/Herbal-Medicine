@@ -1,3 +1,6 @@
+#Requires -Version 7.0
+# Stored as UTF-8 without a BOM and contains non-ASCII text. Windows PowerShell
+# 5.1 would decode it as cp1251; run with pwsh 7+ instead. See R4/F3.
 param(
     [Parameter(Position = 0)]
     [string] $DatasetDirectory = '',

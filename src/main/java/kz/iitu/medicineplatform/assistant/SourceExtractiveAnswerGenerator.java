@@ -4,13 +4,15 @@ import java.util.List;
 import kz.iitu.medicineplatform.knowledge.KnowledgeClaimResponse;
 import org.springframework.stereotype.Component;
 
-/** Safe initial provider: quotes verified database claims and does not claim to be an LLM. */
+/** Safe initial provider: quotes publishable database claims and does not claim to be an LLM. */
 @Component
 public class SourceExtractiveAnswerGenerator implements AssistantAnswerGenerator {
+    private static final String SOURCE_CITED_NOTE =
+            " [составлено по источнику, экспертную проверку не проходило]";
     @Override
     public AssistantGeneration generate(String question, List<KnowledgeClaimResponse> evidence) {
         StringBuilder answer = new StringBuilder();
-        answer.append("По вашему вопросу найдены следующие сведения в проверенной базе:\n\n");
+        answer.append("По вашему вопросу в базе знаний найдены следующие сведения с указанием источника:\n\n");
         for (int i = 0; i < evidence.size(); i++) {
             KnowledgeClaimResponse claim = evidence.get(i);
             String subject = claim.plantName() != null ? claim.plantName() : claim.preparationName();
@@ -23,7 +25,13 @@ public class SourceExtractiveAnswerGenerator implements AssistantAnswerGenerator
             if (claim.sourceLocator() != null && !claim.sourceLocator().isBlank()) {
                 answer.append("; локатор: ").append(claim.sourceLocator());
             }
-            answer.append(".\n\n");
+            answer.append(".");
+            // State the review status per citation: a source-cited claim must never
+            // be presented as if an expert had checked it.
+            if (claim.reviewStatus() == kz.iitu.medicineplatform.knowledge.ReviewStatus.SOURCE_CITED) {
+                answer.append(SOURCE_CITED_NOTE);
+            }
+            answer.append("\n\n");
         }
         answer.append("Это справочная выдержка из базы данных без медицинской интерпретации. "
                 + "Для решения о лечении, дозировке или совместимости обратитесь к врачу или фармацевту.");

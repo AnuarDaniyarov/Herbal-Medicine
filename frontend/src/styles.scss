@@ -6,6 +6,8 @@
 .claim-head,.claim-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .claim-date,.claim-subject { color:#718078; font-size:13px; }
 .badge-muted { background:#f0f2ef; color:#68776d; }
+.badge-verified { background:#e4f3e8; color:#246b3b; }
+.badge-source-cited { background:#fff4e0; color:#8a5a12; border:1px solid #f0d6a4; }
 .source-box { display:grid; gap:5px; border-left:3px solid #80a58f; background:#f5f8f5; padding:12px 14px; font-size:13px; }
 .source-box a { width:fit-content; }
 .claim-actions { margin-top:16px; }

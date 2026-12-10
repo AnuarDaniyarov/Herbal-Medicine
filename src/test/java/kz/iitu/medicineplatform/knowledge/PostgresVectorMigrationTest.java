@@ -119,7 +119,7 @@ class PostgresVectorMigrationTest {
                 """, vector, VECTOR_MODEL_ID, claim.getId());
 
         var matches = claims.findNearestByEmbedding(
-                ReviewStatus.VERIFIED.name(), VECTOR_MODEL_ID, vector, PageRequest.of(0, 5));
+                KnowledgeClaimRepository.publishableStatusNames(), VECTOR_MODEL_ID, vector, PageRequest.of(0, 5));
 
         assertFalse(matches.isEmpty());
         assertEquals(claim.getId(), matches.get(0).getId());
