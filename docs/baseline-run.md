@@ -107,3 +107,18 @@ Invoke-WebRequest http://localhost:8080/actuator/health
 - После добавления V22 Maven `verify` повторно не выполнялся; локальная PostgreSQL на момент остановки оставалась на V21. Проверка применения V22 и повторный полный прогон остаются незавершёнными.
 - Для live проверки собранный backend запускался на `http://localhost:8082`; на момент этого прогона PostgreSQL была на версии Flyway V21, pgvector не затрагивался. Ранее занятый порт 8081 не изменялся; анонимный `/api/auth/csrf` на этом существовавшем процессе вернул 401, поэтому live-flow проверен на отдельном процессе с собранным JAR.
 - Проверка без Docker. Docker и Testcontainers не выполнялись; npm audit отдельно в этой проверке не запускался.
+
+## Проверка текущей ветки — 2026-12-11
+
+Ветка `complete-platform-audit-2026-11-26`, HEAD `b30db20` (локально на 3 коммита впереди `origin`). Рабочие изменения Git отсутствуют.
+
+| Область | Результат | Ограничение |
+| --- | --- | --- |
+| Backend | `mvn -o -B -Djunit.jupiter.tempdir.cleanup.mode.default=never -Dtest=!PostgresVectorMigrationTest verify`: BUILD SUCCESS, 162 теста прошло | Postgres `PostgresVectorMigrationTest` намеренно исключён. Передача JUnit cleanup option через `MAVEN_OPTS` не сработала на этой Windows среде; с передачей как Maven property тесты прошли. Полный обычный `verify` автоматически обнаружил отсутствие Docker, пропустил Testcontainers-класс и затем завершился из-за AccessDenied при очистке `@TempDir`; assertion failures не было. Контейнеры не запускались. |
+| Frontend | Изолированный `npm ci --offline`: 294 пакета, `npm audit` — 0 уязвимостей; production build успешен; 5 тестов прошло | Исходный `frontend/node_modules` был занят: `npm ci` там завершился `EBUSY`. Проверка выполнялась в копии исходников/lockfile под `target/frontend-validation`. Angular сборка превышает бюджет `app.scss` на 1,85 kB (5,85 kB при лимите 4 kB). |
+| Flyway | В H2 интеграционных тестах валидируются 15 переносимых миграций; свежая H2 схема успешно дошла до V25 | H2 пропускает PostgreSQL vendor-миграции. SQL подключение к локальному Postgres не выполнялось; TCP порт 5432 доступен, но `/actuator/health` на 8081 и 8082 недоступен. pgvector и V16–V19 на реальной базе не подтверждены этим прогоном. |
+| ML-артефакт | Локально найден schema 2 `AChE ECFP4 logistic baseline` v0.2.0: 2048 признаков, 115 соединений, 115 fingerprint-записей; метрики из соседнего `metrics.json` совпадают по версии | `data/processed` игнорируется Git, поэтому свежий checkout не содержит этот артефакт автоматически. Scaffold CV: ROC-AUC 0,585, 95% bootstrap CI [0,480; 0,682], `distinguishableFromChance=false`; это слабый исследовательский baseline, не клиническая модель. |
+| Процессы | TCP 5432 и 4200 отвечали на проверку соединения; HTTP health на 8081/8082 недоступен | Запрос `/` к 4200 не завершился доступным HTTP-ответом. Идентифицировать процессы-владельцы sandbox не позволил; чужие процессы не останавливались. |
+| Git и секреты | `application.yaml` требует внешний `${DB_PASSWORD}` без fallback; строка `1006` удалена из текущей конфигурации | С `DB_PASSWORD` удалённым приложение запущено с заведомо недоступным тестовым JDBC портом и завершилось на Flyway с `Connection refused`. Отдельный тест пустого пароля против живой PostgreSQL не выполнялся. |
+
+Этот прогон не подтверждает живую авторизацию, ассистента, prediction API, PostgreSQL-миграции или данные production-профиля. Сверка показывает, что более ранние разделы этого файла и `docs/ml-baseline.md` содержат прежний n-gram baseline и статусы миграций до V25; документацию нужно унифицировать с текущим состоянием.

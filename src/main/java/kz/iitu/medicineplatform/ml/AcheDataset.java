@@ -38,7 +38,7 @@ public final class AcheDataset {
 
     public record LoadReport(List<Compound> compounds, int measurementRows, int usedEqual, int usedCensored,
                              int unparsableStructures, int conflictingLabels, int duplicateStructures,
-                             int distinctScaffolds) {}
+                             int distinctScaffolds, int chemblRows, int chemblMatchedCompounds) {}
 
     private AcheDataset() {}
 
@@ -48,11 +48,19 @@ public final class AcheDataset {
 
         CsvTable compoundTable = CsvTable.read(processedDirectory.resolve("compounds.csv"));
         Map<String, String> smilesByExternalId = new HashMap<>();
+        // Full InChIKey is the only accepted merge key for the ChEMBL side: a match on
+        // the first block alone can join molecules that differ in stereochemistry
+        // (docs/data-audit.md). The first compound wins if a key repeats.
+        Map<String, String> externalIdByInchiKey = new HashMap<>();
         for (String[] row : compoundTable.rows()) {
             String externalId = compoundTable.value(row, "external_id");
             String smiles = compoundTable.value(row, "canonical_smiles");
             if (!externalId.isBlank() && !smiles.isBlank()) {
                 smilesByExternalId.put(externalId, smiles);
+                String inchiKey = compoundTable.value(row, "inchi_key").trim().toUpperCase(java.util.Locale.ROOT);
+                if (inchiKey.length() == 27) {
+                    externalIdByInchiKey.putIfAbsent(inchiKey, externalId);
+                }
             }
         }
 
@@ -93,6 +101,49 @@ public final class AcheDataset {
             }
         }
 
+        // Second source: ChEMBL measurements for the same target, matched by full
+        // InChIKey (R15). Optional on purpose, so a clone without network trains on
+        // IMPPAT alone. Labels go into the same map, which means a compound labelled
+        // both ways across the two sources is dropped as conflicting rather than
+        // silently resolved in favour of one source.
+        Path chemblCsv = processedDirectory.resolve("chembl-ache.csv");
+        int chemblRows = 0;
+        java.util.Set<String> chemblMatched = new java.util.HashSet<>();
+        if (java.nio.file.Files.exists(chemblCsv)) {
+            CsvTable chemblTable = CsvTable.read(chemblCsv);
+            for (String[] row : chemblTable.rows()) {
+                chemblRows++;
+                String inchiKey = chemblTable.value(row, "inchi_key").trim().toUpperCase(java.util.Locale.ROOT);
+                String externalId = externalIdByInchiKey.get(inchiKey);
+                if (externalId == null) continue;
+
+                double value;
+                try {
+                    value = Double.parseDouble(chemblTable.value(row, "standard_value"));
+                } catch (NumberFormatException exception) {
+                    continue;
+                }
+                if (!(value > 0.0) || !Double.isFinite(value)) continue;
+
+                // Same rules as the IMPPAT side, deliberately: an exact value, or a
+                // censored one that puts the compound beyond the threshold either way.
+                String relation = chemblTable.value(row, "relation");
+                Integer label = null;
+                if ("=".equals(relation)) {
+                    label = value <= THRESHOLD_NM ? 1 : 0;
+                    usedEqual++;
+                } else if ((">".equals(relation) || ">=".equals(relation)) && value >= THRESHOLD_NM) {
+                    label = 0;
+                    usedCensored++;
+                }
+                if (label != null) {
+                    labelsByCompound.computeIfAbsent(externalId, key -> new java.util.HashSet<>()).add(label);
+                    chemblMatched.add(externalId);
+                }
+            }
+            measurementRows += chemblRows;
+        }
+
         int conflicting = 0;
         int unparsable = 0;
         int duplicates = 0;
@@ -131,6 +182,6 @@ public final class AcheDataset {
         List<Compound> compounds = new ArrayList<>(byStructure.values());
         long scaffolds = compounds.stream().map(Compound::scaffold).distinct().count();
         return new LoadReport(compounds, measurementRows, usedEqual, usedCensored, unparsable,
-                conflicting, duplicates, (int) scaffolds);
+                conflicting, duplicates, (int) scaffolds, chemblRows, chemblMatched.size());
     }
 }

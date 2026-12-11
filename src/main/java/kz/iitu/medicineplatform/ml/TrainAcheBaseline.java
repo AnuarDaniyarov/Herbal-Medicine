@@ -255,6 +255,8 @@ public final class TrainAcheBaseline {
         data.put("measurementRows", report.measurementRows());
         data.put("exactMeasurementsUsed", report.usedEqual());
         data.put("censoredMeasurementsUsed", report.usedCensored());
+        data.put("chemblRows", report.chemblRows());
+        data.put("chemblMatchedCompounds", report.chemblMatchedCompounds());
         data.put("droppedConflicting", report.conflictingLabels());
         data.put("droppedUnparsable", report.unparsableStructures());
         data.put("droppedDuplicateStructures", report.duplicateStructures());
@@ -306,6 +308,13 @@ public final class TrainAcheBaseline {
                 compounds.stream().filter(c -> c.label() == 0).count(), report.distinctScaffolds(),
                 report.measurementRows(), report.usedEqual(), report.usedCensored(),
                 report.conflictingLabels(), report.unparsableStructures(), report.duplicateStructures()));
+        out.append(report.chemblRows() == 0
+                ? "Источник: только локальный импорт IMPPAT 3.0; CSV ChEMBL отсутствует.\n\n"
+                : String.format(Locale.ROOT,
+                        "Источники: локальный импорт IMPPAT 3.0 и %d измерений ChEMBL (цель CHEMBL220, "
+                        + "IC50, nM, Homo sapiens), сопоставленных по полному InChIKey; совпало %d "
+                        + "соединений. Данные ChEMBL под лицензией CC BY-SA 3.0.%n%n",
+                        report.chemblRows(), report.chemblMatchedCompounds()));
         out.append("Оценка: scaffold-grouped ").append(FOLDS).append("-fold кросс-валидация, ")
                 .append(REPEATS).append(" повторов; 95% доверительный интервал — percentile bootstrap по ")
                 .append("соединениям, ").append(BOOTSTRAP_REPEATS).append(" ресэмплов.\n\n");

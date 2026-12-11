@@ -15,7 +15,7 @@ OUT  ?= $(DATA)/ache-baseline-model.json
 PSQL ?= psql
 
 .DEFAULT_GOAL := help
-.PHONY: help up down test test-backend test-frontend train import lint
+.PHONY: help up down test test-backend test-frontend train fetch-chembl import lint
 
 help: ## Show the available targets
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -36,7 +36,10 @@ test-frontend: ## Frontend build and unit tests
 	cd frontend && npm ci && npm run build && npm test -- --watch=false
 
 train: ## Train the AChE baseline into $(OUT); no Docker needed
-	$(MVNW) -q compile exec:java -Dexec.arguments="--data,$(DATA),--out,$(OUT)"
+	$(MVNW) -q compile exec:java -Dache.data="$(DATA)" -Dache.out="$(OUT)"
+
+fetch-chembl: ## Refresh $(DATA)/chembl-ache.csv from the ChEMBL API (needs network)
+	$(MVNW) -q compile exec:java@fetch-chembl -Dache.data="$(DATA)"
 
 import: ## Load prepared IMPPAT CSVs into the database (set DB_* first)
 	$(PSQL) "$${DB_URL_PSQL:-postgresql://$${DB_USERNAME:-postgres}@localhost:5432/medicine_platform}" \

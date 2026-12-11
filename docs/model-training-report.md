@@ -19,11 +19,14 @@ pwsh -File ./scripts/Prepare-Imppat.ps1 -DatasetDirectory '<путь к набо
 ```
 
 ```
-# 2. Обучение: одна команда на любой ОС, Docker не нужен
+# 2. Измерения ChEMBL для CHEMBL220 (нужна сеть; шаг необязателен)
+./mvnw -q compile exec:java@fetch-chembl
+
+# 3. Обучение: одна команда на любой ОС, Docker не нужен
 ./mvnw -q compile exec:java
 ```
 
-Эквивалентные варианты второго шага: `make train` или `docker compose --profile train run --rm trainer`. Все запускают `kz.iitu.medicineplatform.ml.TrainAcheBaseline`.
+Эквивалентные варианты последнего шага: `make train` или `docker compose --profile train run --rm trainer`. Все запускают `kz.iitu.medicineplatform.ml.TrainAcheBaseline`. Второй шаг эквивалентен `make fetch-chembl`.
 
 Подготовленный набор и артефакт модели игнорируются Git, поэтому исходный локальный набор и производные записи не коммитятся и не распространяются. Лицензию и условия цитирования IMPPAT нужно проверить до публикации артефакта.
 
