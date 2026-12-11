@@ -138,6 +138,7 @@ export interface PredictionRequest {
 
 export interface Prediction {
   predictionId: number;
+  compoundId?: number | null;
   status: string;
   activityCode: string;
   inputSmiles: string;
@@ -197,8 +198,17 @@ export interface LoginRequest {
   password: string;
 }
 
-export type ClaimType = 'INDICATION' | 'CONTRAINDICATION' | 'INTERACTION';
-export type ReviewStatus = 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+export type ClaimType = 'INDICATION' | 'CONTRAINDICATION' | 'INTERACTION' | 'GENERAL_INFO';
+export type ReviewStatus = 'UNVERIFIED' | 'PENDING' | 'SOURCE_CITED' | 'VERIFIED' | 'REJECTED';
+
+/** Human-readable label for a claim status. SOURCE_CITED must never read as verified. */
+export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
+  UNVERIFIED: 'Не проверено',
+  PENDING: 'Ожидает проверки',
+  SOURCE_CITED: 'По источнику, без экспертной проверки',
+  VERIFIED: 'Проверено экспертом',
+  REJECTED: 'Отклонено'
+};
 
 export interface KnowledgeClaim {
   id: number;
@@ -246,13 +256,14 @@ export interface AssistantCitation {
   claimText: string;
   subject?: string | null;
   sourceLocator?: string | null;
+  claimType: ClaimType;
   source: Source;
 }
 
 export interface AssistantResponse {
   conversationId: number;
   answer: string;
-  status: 'SAFETY_REDIRECT' | 'NO_EVIDENCE' | 'EVIDENCE_FOUND';
+  status: 'SAFETY_REDIRECT' | 'NO_EVIDENCE' | 'EVIDENCE_FOUND' | 'GENERAL_ANSWER';
   answerMode: string;
   isAiGenerated: boolean;
   safetyNotice: string;

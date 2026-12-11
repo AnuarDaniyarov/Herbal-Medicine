@@ -29,6 +29,24 @@ export class CandidateSelectionService {
     localStorage.removeItem(STORAGE_KEY);
   }
 
+  /**
+   * Drops ids the backend no longer knows. The selection outlives the page in
+   * localStorage, so it can point at compounds from an earlier database
+   * generation; without this the comparison tab stays stuck on a 404 until the
+   * user clears the whole selection by hand. Returns the ids actually removed.
+   */
+  forget(ids: readonly number[]): number[] {
+    const unwanted = new Set(ids);
+    const current = this.idsState();
+    const kept = current.filter((id) => !unwanted.has(id));
+    const removed = current.filter((id) => unwanted.has(id));
+    if (!removed.length) return [];
+    this.idsState.set(kept);
+    if (kept.length) localStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
+    else localStorage.removeItem(STORAGE_KEY);
+    return removed;
+  }
+
   private restore(): number[] {
     try {
       const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');

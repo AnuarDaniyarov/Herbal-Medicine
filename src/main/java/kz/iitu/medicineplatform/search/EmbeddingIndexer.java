@@ -46,7 +46,7 @@ public class EmbeddingIndexer {
             while (true) {
                 List<Long> ids = jdbcTemplate.queryForList(
                         "SELECT id FROM knowledge_claims " +
-                        "WHERE review_status = 'VERIFIED' " +
+                        "WHERE review_status IN ('VERIFIED', 'SOURCE_CITED') " +
                         "AND (embedding IS NULL OR embedding_model IS DISTINCT FROM ?) " +
                         "AND id > ? ORDER BY id LIMIT ?",
                         Long.class,

@@ -8,10 +8,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 import org.slf4j.Logger;
@@ -46,17 +48,39 @@ public class ApiExceptionHandler {
                 request, List.of(new FieldError(exception.getName(), "Invalid value")));
     }
 
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiError> handleResourceNotFound(NoResourceFoundException exception,
+                                                            HttpServletRequest request) {
+        return response(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found", request, List.of());
+    }
+
+    @ExceptionHandler(kz.iitu.medicineplatform.prediction.InvalidSmilesException.class)
+    public ResponseEntity<ApiError> handleInvalidSmiles(
+            kz.iitu.medicineplatform.prediction.InvalidSmilesException exception, HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "INVALID_SMILES", exception.getMessage(), request, List.of());
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiError> handleStatus(ResponseStatusException exception, HttpServletRequest request) {
         HttpStatusCode status = exception.getStatusCode();
-        String code = switch (status.value()) {
+        String reason = Objects.requireNonNullElse(exception.getReason(), "Request failed");
+        String code = reason.startsWith("MODEL_NOT_LOADED:") ? "MODEL_NOT_LOADED"
+                : reason.startsWith("UNSUPPORTED_ACTIVITY:") ? "UNSUPPORTED_ACTIVITY"
+                : "SELF_REVIEW_FORBIDDEN".equals(reason) ? "SELF_REVIEW_FORBIDDEN" : switch (status.value()) {
             case 400 -> "INVALID_REQUEST";
             case 404 -> "NOT_FOUND";
             case 409 -> "DATA_CONFLICT";
+            case 429 -> "TOO_MANY_REQUESTS";
             default -> "REQUEST_FAILED";
         };
-        String message = Objects.requireNonNullElse(exception.getReason(), "Request failed");
-        return response(status, code, message, request, List.of());
+        String message = reason.replaceFirst("^(MODEL_NOT_LOADED|UNSUPPORTED_ACTIVITY):\\s*", "");
+        ResponseEntity<ApiError> response = response(status, code, message, request, List.of());
+        if (exception instanceof RateLimitExceededException limited) {
+            return ResponseEntity.status(status)
+                    .header(HttpHeaders.RETRY_AFTER, Long.toString(limited.getRetryAfterSeconds()))
+                    .body(response.getBody());
+        }
+        return response;
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

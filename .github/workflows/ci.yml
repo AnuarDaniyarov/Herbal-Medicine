@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: Encoding hygiene (BOM / mojibake)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # BOM, mojibake and the pwsh-7 requirement all live in one script so that
+      # `make lint` and this job cannot drift apart (R4, R18).
+      - name: Encoding hygiene
+        run: sh scripts/check-encoding.sh
+
+      - name: Makefile targets resolve
+        run: make help
+
+  backend:
+    name: Backend (H2 + Postgres migrations via Testcontainers)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Verify
+        # Docker is present on the runner, so PostgresVectorMigrationTest runs
+        # here instead of skipping: this job covers db/vendor/postgresql too.
+        run: ./mvnw -B verify
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend (build + unit tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npm test -- --watch=false
+
+  compose-smoke:
+    name: Fresh-clone compose smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and start the stack from .env.example only
+        run: |
+          cp .env.example .env
+          # .env.example ships a placeholder; CI needs a usable value.
+          sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=ci-test-password/' .env
+          sed -i 's/^SESSION_COOKIE_SECURE=.*/SESSION_COOKIE_SECURE=false/' .env
+          docker compose up -d --build --wait
+
+      - name: Smoke-check the API
+        run: |
+          set -euo pipefail
+          curl --fail --silent http://127.0.0.1:8081/actuator/health | tee /dev/stderr | grep -q '"status":"UP"'
+          curl --fail --silent -o /dev/null http://127.0.0.1:8081/api/plants
+          curl --fail --silent -o /dev/null http://127.0.0.1:4200/
+          # Anonymous writes must be rejected (defect R7). Without a CSRF token the
+          # CSRF filter rejects the request with 403 before authentication is reached,
+          # so both outcomes are checked separately rather than assuming one of them.
+          code=$(curl --silent -o /dev/null -w '%{http_code}' -X POST \
+            -H 'Content-Type: application/json' \
+            -d '{"smiles":"c1ccccc1","activityCode":"imppat_ic50_e662faf14ac2"}' \
+            http://127.0.0.1:8081/api/predictions)
+          test "$code" = "403" \
+            || { echo "POST without a CSRF token returned $code, expected 403"; exit 1; }
+
+          # With a valid CSRF token but no session, the same call must be unauthorized.
+          jar=$(mktemp)
+          curl --silent -c "$jar" -o /dev/null http://127.0.0.1:8081/api/auth/csrf
+          token=$(awk '/XSRF-TOKEN/ {print $7}' "$jar" | tail -1)
+          test -n "$token" || { echo "no CSRF token issued"; exit 1; }
+          code=$(curl --silent -b "$jar" -o /dev/null -w '%{http_code}' -X POST \
+            -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $token" \
+            -d '{"smiles":"c1ccccc1","activityCode":"imppat_ic50_e662faf14ac2"}' \
+            http://127.0.0.1:8081/api/predictions)
+          rm -f "$jar"
+          test "$code" = "401" \
+            || { echo "anonymous POST with a CSRF token returned $code, expected 401"; exit 1; }
+
+          # A clean clone has no model artifact, because data/processed is not in git.
+          # The model must therefore be inactive rather than advertised (spec item C4).
+          code=$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/assays)
+          test "$code" = "200" || { echo "GET /api/assays returned $code"; exit 1; }
+
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

@@ -1,1 +1,97 @@
-<section class="page"><div class="eyebrow">Сопоставление кандидатов</div><h1 class="page-title">Сравнение</h1><p class="lead">Сравнивайте исходные измерения для выбранного теста. Значения с разными методами и единицами не сводятся к единому рейтингу.</p><div class="toolbar"><label class="field">Тест<select [formControl]="form.controls.activityCode">@for(a of assays();track a.id){<option [value]="a.activityCode">{{a.name}} ({{a.activityCode}})</option>}</select></label><button class="btn" (click)="compare()">Сравнить {{selection.count()}} кандидатов</button><button class="btn secondary" (click)="clear()">Очистить</button><a class="btn secondary" routerLink="/reports">Экспорт CSV</a></div>@if(error()){<div class="error">{{error()}}</div>}@if(result();as r){<div class="notice">{{r.notice}}</div><div class="grid" style="margin-top:16px">@for(c of r.candidates;track c.compound.id){<article class="card shadow-sm"><h3><a [routerLink]="['/compounds',c.compound.id]">{{c.compound.name}}</a></h3><p class="smiles">{{c.compound.canonicalSmiles}}</p>@if(c.measurements.length){@for(m of c.measurements;track m.id){<p>{{m.relation}} {{m.value}} {{m.unit}}</p><p class="muted">{{m.assay.name}} · {{m.source.title}}</p>}}@else{<p class="muted">Нет измерений для этого теста.</p>}</article>}</div>}</section>
+<section class="page">
+  <div class="eyebrow">Сопоставление кандидатов</div>
+  <h1 class="page-title">Сравнение</h1>
+  <p class="lead">Выберите два или больше соединений. Сравнение покажет общие измерения по одним и тем же тестам и единицам, а также структуру и остальные данные каждого кандидата.</p>
+
+  @if (selection.count() < 2) {
+    <div class="comparison-start card shadow-sm">
+      <div>
+        <h2>Сначала выберите кандидатов</h2>
+        <p>В каталоге нажмите «Сравнить» у двух или более соединений. Выбор сохраняется при переходе между страницами.</p>
+        <p class="muted">Сейчас выбрано: {{ selection.count() }} из 20</p>
+      </div>
+      <a class="btn" routerLink="/compounds">Открыть каталог соединений</a>
+    </div>
+  } @else {
+    <div class="toolbar comparison-toolbar">
+      <div class="comparison-selection-count">Выбрано кандидатов: <strong>{{ selection.count() }}</strong></div>
+      <button class="btn" [disabled]="loading()" (click)="compare()">
+        {{ loading() ? 'Сравнение…' : 'Сравнить кандидатов' }}
+      </button>
+      <button class="btn secondary" [disabled]="loading()" (click)="clear()">Очистить выбор</button>
+      <a class="btn secondary" routerLink="/compounds">Изменить выбор</a>
+    </div>
+  }
+
+  @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
+  @if (loading()) { <div class="empty" role="status">Загружаю соединения и экспериментальные измерения…</div> }
+
+  @if (result(); as response) {
+    <div class="notice comparison-notice">{{ response.notice }}</div>
+
+    @if (sharedAssays().length) {
+      <section class="comparison-shared">
+        <h2>Общие экспериментальные тесты</h2>
+        <p class="muted">В таблицу попадают только тесты и единицы измерения, которые есть у каждого выбранного кандидата.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Тест и единица</th>
+                @for (candidate of response.candidates; track candidate.compound.id) {
+                  <th>{{ candidate.compound.name }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (group of sharedAssays(); track group.key) {
+                <tr>
+                  <th>{{ group.name }} · {{ group.unit }}</th>
+                  @for (candidate of response.candidates; track candidate.compound.id) {
+                    <td>
+                      @for (measurement of group.byCandidate[candidate.compound.id]; track measurement.id) {
+                        <div><strong>{{ measurement.relation }} {{ measurement.value }} {{ measurement.unit }}</strong></div>
+                        <div class="muted comparison-source">{{ measurement.source.title }}</div>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    } @else {
+      <div class="empty comparison-no-shared">
+        У выбранных соединений нет измерений по общему тесту и единице. Ниже показаны все доступные данные для каждого соединения.
+      </div>
+    }
+
+    <section class="comparison-candidates">
+      <h2>Карточки кандидатов</h2>
+      <div class="grid comparison-results">
+        @for (candidate of response.candidates; track candidate.compound.id) {
+          <article class="card shadow-sm">
+            <h3><a [routerLink]="['/compounds', candidate.compound.id]">{{ candidate.compound.name }}</a></h3>
+            <p><strong>Формула:</strong> {{ candidate.compound.molecularFormula || 'нет данных' }}</p>
+            <p><strong>Статус структуры:</strong> {{ candidate.compound.structureStatus }}</p>
+            <p class="smiles">{{ candidate.compound.canonicalSmiles }}</p>
+            @if (candidate.measurements.length) {
+              <details>
+                <summary>Все измерения ({{ candidate.measurements.length }})</summary>
+                @for (measurement of candidate.measurements; track measurement.id) {
+                  <div class="comparison-measurement">
+                    <strong>{{ measurement.assay.name }}: {{ measurement.relation }} {{ measurement.value }} {{ measurement.unit }}</strong>
+                    <div class="muted">{{ measurement.source.title }} · {{ measurement.qualityStatus }}</div>
+                  </div>
+                }
+              </details>
+            } @else {
+              <p class="muted">Для этого соединения в базе нет экспериментальных измерений.</p>
+            }
+          </article>
+        }
+      </div>
+    </section>
+  }
+</section>

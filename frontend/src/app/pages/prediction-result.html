@@ -1,1 +1,62 @@
-<section class="page">@if(error()){<div class="error">{{error()}}</div>}@if(result();as r){<a routerLink="/prediction">← Новая оценка</a><div class="eyebrow" style="margin-top:30px">Результат #{{r.predictionId}}</div><h1 class="page-title">{{r.predictedLabel||'Оценка сохранена'}}</h1><span class="badge">{{r.status}} · {{r.modelName}} {{r.modelVersion}}</span><div class="notice" style="margin:20px 0">{{r.warning}}</div><div class="card shadow-sm"><p><b>Тип активности:</b> {{r.activityCode}}</p><p><b>Режим модели:</b> {{r.isDemo?'DEMO — без вычисления биологической активности':(r.modelExecutionType==='ML_BASELINE'?'Exploratory ML baseline':'REAL')}}</p>@if(r.probability!==null){<p><b>Вероятность класса по модели:</b> {{r.probability|percent:'1.0-1'}}</p>}@if(r.uncertainty!==null){<p><b>Неопределённость:</b> {{r.uncertainty|number:'1.2-2'}}</p>}<p><b>Структура:</b></p><p class="smiles">{{r.inputSmiles}}</p>@if(r.modelDatasetDescription){<p><b>Данные обучения:</b> {{r.modelDatasetDescription}}</p>}@if(r.modelMetrics){<details><summary>Метрики тестовой выборки</summary><pre class="smiles">{{r.modelMetrics}}</pre></details>}</div><p class="muted">Оценка сохранена {{r.createdAt}}. Результат предназначен для предварительного исследовательского ранжирования, а не медицинских решений.</p>}</section>
+<section class="page">
+  @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
+  @if (result(); as r) {
+    <a routerLink="/prediction">← Новая оценка</a>
+    <div class="eyebrow" style="margin-top: 30px">Сохранённый результат #{{ r.predictionId }}</div>
+    <h1 class="page-title">{{ r.predictedLabel || 'Результат оценки' }}</h1>
+    <span class="badge">{{ r.status }} · {{ r.modelName }} {{ r.modelVersion }}</span>
+    <div class="notice" style="margin: 20px 0">{{ r.warning }}</div>
+
+    <div class="card shadow-sm">
+      <p><b>Тип активности:</b> {{ r.activityCode }} · человеческая ацетилхолинэстераза (AChE), IC50</p>
+      <p><b>Режим модели:</b>
+        @if (r.isDemo) { DEMO — расчёт активности не выполнялся }
+        @else if (r.modelExecutionType === 'ML_BASELINE') { исследовательский ML baseline }
+        @else { {{ r.modelExecutionType }} }
+      </p>
+      <p><b>Предсказанный класс:</b> {{ r.predictedLabel || 'не рассчитывается этой моделью' }}</p>
+      @if (r.probability !== null && r.probability !== undefined) {
+        <p><b>Оценка модели для класса «активен при IC50 ≤ 10 000 нМ»:</b> {{ r.probability | percent:'1.0-1' }}</p>
+        <p class="muted">Значение модели не калибровано и не является вероятностью безопасности или лечебной эффективности.</p>
+      } @else {
+        <p><b>Оценка вероятности класса:</b> не рассчитывается этой моделью</p>
+      }
+      <p><b>Неопределённость:</b> @if (r.uncertainty !== null && r.uncertainty !== undefined) {
+        {{ r.uncertainty | number:'1.2-2' }}
+      } @else { не рассчитывается этой моделью }
+      </p>
+      <p><b>Входной SMILES:</b></p>
+      <p class="smiles">{{ r.inputSmiles }}</p>
+      <p><b>Данные обучения:</b> {{ r.modelDatasetDescription || 'не указаны в метаданных модели' }}</p>
+      @if (r.modelMetrics) {
+        <details>
+          <summary>Сохранённые метрики модели</summary>
+          @if (parsedMetrics(); as metrics) {
+            <pre class="smiles">{{ metrics | json }}</pre>
+          } @else {
+            <pre class="smiles">{{ r.modelMetrics }}</pre>
+          }
+        </details>
+      } @else {
+        <p><b>Метрики:</b> не сохранены для этой версии модели</p>
+      }
+    </div>
+
+    @if (r.compoundId) {
+      <section class="database-evidence">
+        <h2>Экспериментальные данные из базы</h2>
+        @if (measurements().length) {
+          <div class="table-wrap"><table>
+            <thead><tr><th>Тест</th><th>Измерение</th><th>Источник</th></tr></thead>
+            <tbody>@for (m of measurements(); track m.id) {
+              <tr><td>{{ m.assay.name }}</td><td>{{ m.relation }} {{ m.value }} {{ m.unit }}</td><td>{{ m.source.title }}</td></tr>
+            }</tbody>
+          </table></div>
+        } @else {
+          <p class="muted">Для выбранного соединения измерения в локальной базе не найдены.</p>
+        }
+      </section>
+    }
+    <p class="muted">Оценка сохранена {{ r.createdAt }}. Это исследовательский baseline, а не клиническая оценка и не основание для медицинских решений.</p>
+  }
+</section>

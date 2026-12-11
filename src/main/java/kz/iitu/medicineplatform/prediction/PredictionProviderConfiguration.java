@@ -7,10 +7,23 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class PredictionProviderConfiguration {
+
     @Bean
-    PredictionProvider predictionProvider(
-            @Value("${app.prediction.model-path:./data/processed/ache-baseline-model.json}") String modelPath) {
-        return new RoutedPredictionProvider(new DemoPredictionProvider(),
-                new AChEBaselinePredictionProvider(new ObjectMapper(), modelPath));
+    AChEBaselinePredictionProvider acheBaselinePredictionProvider(
+            @Value("${app.prediction.model-path:./data/processed/ache-baseline-model.json}") String modelPath,
+            kz.iitu.medicineplatform.chem.MoleculeStandardizer standardizer,
+            kz.iitu.medicineplatform.chem.MoleculeFeaturizer featurizer) {
+        return new AChEBaselinePredictionProvider(new ObjectMapper(), modelPath, standardizer, featurizer);
+    }
+
+    /**
+     * The router is what callers inject. The baseline provider is also a
+     * {@link PredictionProvider}, and is exposed as its own bean only so that startup
+     * activation can ask it to load the artifact, so this one has to be primary.
+     */
+    @Bean
+    @org.springframework.context.annotation.Primary
+    PredictionProvider predictionProvider(AChEBaselinePredictionProvider baselineProvider) {
+        return new RoutedPredictionProvider(baselineProvider);
     }
 }

@@ -52,17 +52,17 @@ public class UnifiedSearchController {
     private boolean vectorSearchEnabled;
 
     private static final Pattern INDICATION_PATTERN = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])(от|при|для|помогает|лечит|применяется|действие|показания|показание|кашл|бессонниц|сон|давлен|жкт|желуд|воспален|орви|простуд|иммунитет|жөтел|ұйқы|қарсы|улучш|памят|мозг|кровообращ|кровотечен|гемостаз|тошнот|бауыр|арналған)[\\p{L}\\p{N}]*",
+            "(?<![\\p{L}\\p{N}])(от|при|для|помогает|лечит|применяется|действие|показания|показание|кашл|бессонниц|сон|давлен|жкт|желуд|воспален|орви|простуд|иммунитет|жөтел|ұйқы|қарсы|улучш|памят|мозг|кровообращ|кровотечен|гемостаз|тошнот|бауыр|арналған|асқазан|түйіл|used|treat|relief|benefit|support|cough|insomnia|sleep|anxiety|expectorant|stomach|liver|cramp|for)[\\p{L}\\p{N}]*",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
     private static final Pattern CONTRAINDICATION_PATTERN = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])(противопоказан|нельзя|вред|ограничен|запрещ|беременн|лактац|кормлен|детям|аллерг|жүктілік|давлен|гипертенз|высок|тромб|флебит|варикоз)[\\p{L}\\p{N}]*",
+            "(?<![\\p{L}\\p{N}])(противопоказан|нельзя|вред|ограничен|запрещ|беременн|лактац|кормлен|детям|аллерг|жүктілік|давлен|гипертенз|высок|тромб|флебит|варикоз|сезімтал|қауіп|қысым|contraindicat|unsafe|safety|safe|risk|sensitivity|sensitive|sunlight|hypertension|pregnan|bleeding|thromb|harm|side)[\\p{L}\\p{N}]*",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
     private static final Pattern INTERACTION_PATTERN = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])(взаимодейств|совместим|совместн|вместе|сочетан|алкогол|антидепрессант|барбитурат|контрацептив|өзара)[\\p{L}\\p{N}]*",
+            "(?<![\\p{L}\\p{N}])(взаимодейств|совместим|совместн|вместе|сочетан|алкогол|антидепрессант|барбитурат|контрацептив|өзара|қан\\s*кет|бірге|interact|interaction|combine|combined|together|antidepressant|aspirin|warfarin|alcohol|sedative)[\\p{L}\\p{N}]*",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
@@ -77,11 +77,15 @@ public class UnifiedSearchController {
             "бауыр", List.of("печень", "расторопша", "гепатопротекторное")
     );
 
+    private final SearchTermAnalyzer termAnalyzer;
+
     public UnifiedSearchController(PlantRepository plantRepository,
                                    PreparationRepository preparationRepository,
                                    CompoundRepository compoundRepository,
                                    KnowledgeClaimRepository claimRepository,
-                                   EmbeddingService embeddingService) {
+                                   EmbeddingService embeddingService,
+                                   SearchTermAnalyzer termAnalyzer) {
+        this.termAnalyzer = termAnalyzer;
         this.plantRepository = plantRepository;
         this.preparationRepository = preparationRepository;
         this.compoundRepository = compoundRepository;
@@ -186,8 +190,8 @@ public class UnifiedSearchController {
 
             // Search the full phrase and its useful tokens so natural-language queries match evidence.
             for (String term : searchTerms(normalized)) {
-                List<KnowledgeClaim> keywordClaims = claimRepository.searchVerifiedCandidates(
-                        ReviewStatus.VERIFIED, term, PageRequest.of(0, 30));
+                List<KnowledgeClaim> keywordClaims = claimRepository.searchPublishableCandidates(
+                        ReviewStatus.PUBLISHABLE, term, PageRequest.of(0, 30));
                 for (KnowledgeClaim claim : keywordClaims) {
                     mergedClaims.putIfAbsent(claim.getId(), claim);
                 }
@@ -205,7 +209,8 @@ public class UnifiedSearchController {
                     }
                     sb.append(']');
                     List<KnowledgeClaim> vectorClaims = claimRepository.findNearestByEmbedding(
-                            ReviewStatus.VERIFIED.name(), embeddingService.modelId(), sb.toString(), PageRequest.of(0, 20));
+                            kz.iitu.medicineplatform.knowledge.KnowledgeClaimRepository.publishableStatusNames(),
+                            embeddingService.modelId(), sb.toString(), PageRequest.of(0, 20));
                     for (KnowledgeClaim c : vectorClaims) {
                         mergedClaims.putIfAbsent(c.getId(), c);
                     }
@@ -240,7 +245,7 @@ public class UnifiedSearchController {
                                 (c.getPreparation() != null ? c.getPreparation().getName() : "");
                         String route = c.getPlant() != null ? "/plants/" + c.getPlant().getId() :
                                 (c.getPreparation() != null ? "/preparations/" + c.getPreparation().getId() : "/search");
-                        String sourceTitle = c.getSource() != null ? c.getSource().getTitle() : "Верифицированный источник";
+                        String sourceTitle = c.getSource() != null ? c.getSource().getTitle() : "Источник не указан";
 
                         return new SearchResult(
                                 "claim",
@@ -314,31 +319,10 @@ public class UnifiedSearchController {
         return new PageImpl<>(ranked.subList(start, end), pageable, ranked.size());
     }
 
+    // Term analysis lives in SearchTermAnalyzer so the assistant applies exactly the
+    // same stemming, stop words and Kazakh aliases (spec item B2).
     private List<String> searchTerms(String normalized) {
-        return Arrays.stream(normalized.split("[^\\p{L}\\p{N}]+"))
-                .filter(token -> token.length() >= 2 && !SEARCH_STOP_WORDS.contains(token))
-                .map(this::stemSearchTerm)
-                .flatMap(token -> java.util.stream.Stream.concat(
-                        java.util.stream.Stream.of(token),
-                        MULTILINGUAL_SEARCH_ALIASES.entrySet().stream()
-                                .filter(entry -> token.startsWith(entry.getKey()))
-                                .flatMap(entry -> entry.getValue().stream())))
-                .distinct()
-                .limit(8)
-                .toList();
-    }
-
-    private String stemSearchTerm(String token) {
-        if (token.length() < 4) return token;
-        String[] endings = {"иями", "ями", "ами", "его", "ого", "ему", "ому", "ее", "ие", "ые", "ая", "яя",
-                "ое", "ый", "ий", "ой", "ую", "юю", "ых", "их", "ам", "ям", "ом", "ем", "ах", "ях",
-                "ов", "ев", "ей", "ы", "и", "а", "я", "у", "ю", "е", "о"};
-        for (String ending : endings) {
-            if (token.endsWith(ending) && token.length() - ending.length() >= 3) {
-                return token.substring(0, token.length() - ending.length());
-            }
-        }
-        return token;
+        return termAnalyzer.queryTerms(normalized);
     }
 
     private int claimRelevance(KnowledgeClaim claim, List<String> terms) {

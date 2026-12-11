@@ -34,7 +34,7 @@ export class ApiService {
   source(id: number): Observable<Source> { return this.researchApi.source(id); }
   predict(request: PredictionRequest): Observable<Prediction> { return this.predictionsApi.predict(request); }
   prediction(id: number): Observable<Prediction> { return this.predictionsApi.prediction(id); }
-  compare(ids: number[], activityCode: string): Observable<ComparisonResponse> { return this.candidatesApi.compare(ids, activityCode); }
+  compare(ids: number[], activityCode?: string): Observable<ComparisonResponse> { return this.candidatesApi.compare(ids, activityCode); }
   exportCandidates(activityCode?: string, candidateIds?: number[]): Observable<Blob> { return this.candidatesApi.export(activityCode, candidateIds); }
   search(params: { q: string; type?: string; claimType?: string; page?: number; size?: number }): Observable<SearchResponse> {
     return this.searchApi.search(params);

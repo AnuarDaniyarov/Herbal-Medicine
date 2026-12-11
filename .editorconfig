@@ -1,0 +1,27 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{ts,html,scss,css,json,yaml,yml,md}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.sql]
+indent_size = 4
+
+# PowerShell 5.1 reads a script without a BOM as ANSI. Scripts that still
+# contain non-ASCII text therefore keep a BOM until they move to Python (F4).
+[*.ps1]
+charset = utf-8-bom
+end_of_line = crlf
+
+[Makefile]
+indent_style = tab

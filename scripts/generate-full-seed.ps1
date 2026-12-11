@@ -1,5 +1,12 @@
+#Requires -Version 7.0
 # PowerShell script to generate V12__full_verified_knowledge_base_seed.sql
-$targetFile = "src/main/resources/db/postgres-migration/V12__full_verified_knowledge_base_seed.sql"
+#
+# This file is stored as UTF-8 WITHOUT a BOM and contains Cyrillic text.
+# Windows PowerShell 5.1 would decode it as cp1251 and silently emit the
+# double-encoded (mojibake) source and preparation titles that defect R4
+# describes. The #Requires above makes 5.1 refuse to run it instead.
+# Run with pwsh 7+, which reads BOM-less UTF-8 correctly.
+$targetFile = "src/main/resources/db/vendor/postgresql/V12__full_verified_knowledge_base_seed.sql"
 
 $sql = @"
 -- ============================================================================
@@ -500,5 +507,5 @@ FROM preparations pr, sources s WHERE pr.name = 'Хофитол (Chophytol)' AND
 AND NOT EXISTS (SELECT 1 FROM knowledge_claims kc WHERE kc.preparation_id = pr.id AND kc.title = 'Непроходимость (обтурация) желчных путей и калькулезный холецистит');
 "@
 
-[System.IO.File]::WriteAllText($targetFile, $sql, [System.Text.Encoding]::UTF8)
+[System.IO.File]::WriteAllText($targetFile, $sql, [System.Text.UTF8Encoding]::new($false))
 Write-Host "Generated $targetFile successfully."

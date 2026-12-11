@@ -1,1 +1,48 @@
-<section class="page"><div class="eyebrow">Вычислительная оценка</div><h1 class="page-title">Оценить кандидата</h1><p class="lead">Доступен исследовательский baseline по IC50 человеческой ацетилхолинэстеразы (AChE) и демонстрационный сценарий.</p><div class="notice">AChE-модель обучена на небольшой локальной выборке IMPPAT (74 соединения, 58 обучающих и 16 тестовых). Тестовое разделение случайное, не по химическим каркасам; данные и SMILES не прошли полную химическую верификацию. Результат предварительный и не подтверждает эффективность или безопасность.</div><form class="card shadow-sm" style="max-width:680px;margin-top:22px;display:grid;gap:16px" [formGroup]="form" (ngSubmit)="submit()"><label class="field">SMILES<textarea rows="5" formControlName="smiles" placeholder="Введите строку SMILES" required></textarea></label>@if(form.controls.smiles.touched&&form.controls.smiles.invalid){<span class="error">Введите строку SMILES длиной до 2000 символов.</span>}<label class="field">Тип оценки<select formControlName="activityCode">@for(a of assays();track a.id){<option [value]="a.activityCode">{{a.name}} · {{a.activityCode}}</option>}</select></label><button class="btn" [disabled]="loading()">{{loading()?'Выполняется…':'Оценить кандидата'}}</button>@if(error()){<div class="error">{{error()}}</div>}</form></section>
+<section class="page prediction-page">
+  <div class="eyebrow">Вычислительная оценка</div>
+  <h1 class="page-title">Оценить кандидата</h1>
+  <p class="lead">Выберите соединение из локальной базы, чтобы сопоставить расчёт с уже известными экспериментальными измерениями.</p>
+
+  <div class="notice prediction-limitations">Доступна только исследовательская AChE-модель: бинарная оценка активности относительно порога IC50 ≤ 10 000 нМ. Небольшой набор IMPPAT (74 соединения; случайное разделение 58/16), без scaffold-разделения. Результат и вероятность класса не подтверждают безопасность или лечебную эффективность; неопределённость модель не рассчитывает.</div>
+
+  <form class="card shadow-sm prediction-form" [formGroup]="form" (ngSubmit)="submit()">
+    <div class="compound-picker">
+      <label class="field" for="compound-search">Найти соединение в базе</label>
+      <input id="compound-search" type="search" [formControl]="compoundQuery" placeholder="Введите название, SMILES или внешний ID" autocomplete="off">
+      @if (compoundMatches().length) {
+        <div class="compound-options" role="listbox" aria-label="Совпадения в базе">
+          @for (compound of compoundMatches(); track compound.id) {
+            <button class="compound-option" type="button" (click)="selectCompound(compound)">
+              <strong>{{ compound.name }}</strong><span>{{ compound.molecularFormula || 'Формула не указана' }} · {{ compound.structureStatus }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    @if (selectedCompound(); as compound) {
+      <div class="database-evidence">
+        <div class="database-evidence-heading">
+          <div><span class="eyebrow">Выбрано из базы</span><strong>{{ compound.name }}</strong></div>
+          <button type="button" class="btn secondary" (click)="clearCompound()">Снять выбор</button>
+        </div>
+        @if (databaseMeasurements().length) {
+          <p class="muted">Известные экспериментальные результаты для этого соединения:</p>
+          <div class="table-wrap"><table><thead><tr><th>Тест</th><th>Измерение</th><th>Источник</th></tr></thead><tbody>
+            @for (measurement of databaseMeasurements(); track measurement.id) {
+              <tr><td>{{ measurement.assay.name }}</td><td>{{ measurement.relation }} {{ measurement.value }} {{ measurement.unit }}</td><td>{{ measurement.source.title }}</td></tr>
+            }
+          </tbody></table></div>
+        } @else {
+          <p class="muted">Экспериментальные измерения для этого соединения в базе не найдены.</p>
+        }
+      </div>
+    }
+
+    <label class="field">SMILES<textarea rows="5" formControlName="smiles" placeholder="Выберите соединение выше или введите строку SMILES вручную" required></textarea></label>
+    @if(form.controls.smiles.touched&&form.controls.smiles.invalid){<span class="error">Введите строку SMILES длиной до 2000 символов.</span>}
+    <label class="field">Доступная исследовательская модель<select formControlName="activityCode">@for(a of assays();track a.id){<option [value]="a.activityCode">AChE IC50 · {{a.name}} · IMPPAT baseline 0.1.0</option>}</select></label>
+    <button class="btn" [disabled]="loading() || !assays().length">{{loading()?'Выполняется…':'Запустить исследовательскую оценку'}}</button>
+    @if(error()){<div class="error" role="alert">{{error()}}</div>}
+  </form>
+</section>

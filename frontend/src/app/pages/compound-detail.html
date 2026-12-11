@@ -8,9 +8,10 @@
 
     <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
       <h1 class="page-title" style="margin-bottom: 0;">{{c.name}}</h1>
-      <button class="btn secondary" (click)="toggleFavorite()">
-        {{isFavorite() ? '★ В избранном' : '☆ В избранное'}}
-      </button>
+      <div class="row">
+        <button class="btn secondary" (click)="selection.toggle(c)">{{selection.has(c.id) ? 'Убрать из сравнения' : 'Добавить к сравнению'}}</button>
+        <button class="btn secondary" (click)="toggleFavorite()">{{isFavorite() ? '★ В избранном' : '☆ В избранное'}}</button>
+      </div>
     </div>
 
     <span class="badge">Структура: {{c.structureStatus}}</span>
@@ -19,6 +20,15 @@
       <b>Canonical SMILES</b>
       <p class="smiles">{{c.canonicalSmiles}}</p>
       <p>Формула: {{c.molecularFormula || 'не указана'}} · InChIKey: {{c.inchiKey || 'не указан'}}</p>
+    </div>
+
+    <div class="card shadow-sm" style="margin-top: 16px">
+      <h2 style="margin-top: 0">Внешние химические справочники</h2>
+      <p>Откройте записи по названию соединения. Наличие экспериментальных или биологических сведений зависит от конкретной записи и не означает подтверждение лечебного эффекта.</p>
+      <div class="row">
+        <a class="btn secondary" [href]="pubChemSearchUrl()" target="_blank" rel="noopener noreferrer">Искать в PubChem</a>
+        <a class="btn secondary" [href]="pubMedSearchUrl()" target="_blank" rel="noopener noreferrer">Искать публикации в PubMed</a>
+      </div>
     </div>
 
     <h2>Растения и происхождение</h2>
@@ -38,6 +48,7 @@
 
     <h2>Экспериментальные измерения</h2>
     <p class="notice">Измерения показаны по отдельным тестам и единицам; результаты разных методик не объединяются.</p>
+    @if (measurementsError()) { <div class="error" role="alert">{{measurementsError()}}</div> }
     @if (measurements().length) {
       <div class="table-wrap" style="margin-top: 14px">
         <table>

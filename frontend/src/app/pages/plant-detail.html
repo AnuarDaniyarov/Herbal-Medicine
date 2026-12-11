@@ -22,6 +22,13 @@
         @for (claim of claims(); track claim.id) {
           <article class="claim-card">
             <span class="badge">{{claim.claimType}}</span>
+            @if (claim.reviewStatus === 'VERIFIED') {
+              <span class="badge badge-verified">Проверено экспертом</span>
+            } @else if (claim.reviewStatus === 'SOURCE_CITED') {
+              <span class="badge badge-source-cited" title="Составлено по указанному источнику. Экспертную проверку не проходило.">
+                По источнику · без экспертной проверки
+              </span>
+            }
             <h3>{{claim.title}}</h3>
             <p>{{claim.claimText}}</p>
             @if (claim.interactionPartner) { <p><b>Связанный фактор:</b> {{claim.interactionPartner}}</p> }
@@ -36,7 +43,7 @@
         }
       </div>
     } @else {
-      <p class="notice">В базе пока нет утверждённых экспертами показаний, противопоказаний или сведений о взаимодействиях для этой записи. Отсутствие сведений не означает отсутствие риска.</p>
+      <p class="notice">В базе пока нет показаний, противопоказаний или сведений о взаимодействиях для этой записи. Отсутствие сведений не означает отсутствие риска.</p>
     }
 
     <h2>Образцы и экстракты</h2>

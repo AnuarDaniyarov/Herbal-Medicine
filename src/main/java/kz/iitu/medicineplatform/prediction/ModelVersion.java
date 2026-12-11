@@ -66,4 +66,17 @@ public class ModelVersion {
     public String getMetricsJson() { return metricsJson; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public boolean isActive() { return active; }
+
+    /**
+     * Activation is decided at startup by whether the artifact actually loads, not by a
+     * migration (spec item C4): a migration cannot know if the file is on disk.
+     */
+    public void setActive(boolean active) { this.active = active; }
+
+    /** Replaced from metrics.json so the reported numbers live in exactly one place. */
+    public void setMetricsJson(String metricsJson) { this.metricsJson = metricsJson; }
+
+    public void setTrainingDataDescription(String trainingDataDescription) {
+        this.trainingDataDescription = trainingDataDescription;
+    }
 }

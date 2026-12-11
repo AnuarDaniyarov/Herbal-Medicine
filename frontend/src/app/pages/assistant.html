@@ -1,9 +1,9 @@
 <section class="page">
-  <div class="eyebrow">RAG-ассистент · верифицированная база знаний</div>
+  <div class="eyebrow">Поиск-помощник · утверждения с указанием источника</div>
   <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
     <div>
       <h1 class="page-title" style="margin-bottom: 4px;">Интеллектуальный поиск-помощник</h1>
-      <p class="lead" style="margin-bottom: 0;">Помощник находит экспертно утверждённые сведения из монографий и фармакопей и формирует ответ со строгим цитированием источников.</p>
+      <p class="lead" style="margin-bottom: 0;">Помощник ищет подходящие утверждения и показывает их источники. Режим ответа определяется сервером.</p>
     </div>
     @if (conversationId() || responses().length) {
       <button type="button" class="btn secondary" style="white-space: nowrap; margin-top: 10px;" (click)="startNewConversation()">
@@ -13,7 +13,13 @@
   </div>
 
   <div class="notice" style="margin-top: 16px;">
-    <strong>Принцип работы:</strong> ИИ отвечает <em>только</em> на основе проверенных данных в базе (RAG). Если сведений нет, система прямо сообщает «ДАННЫХ НЕТ». Рекомендации по лечению и дозировкам не выдаются.
+    <strong>Режим:</strong>
+    @if (responses().length) {
+      {{ answerModeDescription(responses()[responses().length - 1].response) }}
+    } @else {
+      Сервер ищет сведения в базе; подключение языковой модели зависит от конфигурации.
+    }
+    Рекомендации по лечению и дозировкам не выдаются.
   </div>
 
   <!-- Quick Prompts when thread is empty -->
@@ -27,7 +33,7 @@
             class="card"
             style="text-align: left; cursor: pointer; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;"
             (click)="useQuickPrompt(qp)">
-            💬 {{ qp }}
+            {{ qp }}
           </button>
         }
       </div>
@@ -105,6 +111,10 @@
 
           <p style="font-size: 1rem; line-height: 1.5; color: #222;">{{ item.response.answer }}</p>
 
+          @if (item.response.status === 'GENERAL_ANSWER') {
+            <div class="notice">Это общий ответ языковой модели без подтверждения из базы знаний и без источников.</div>
+          }
+
           @if (item.response.status === 'SAFETY_REDIRECT') {
             <div class="notice" style="border-left-color: #cf222e; background: #fff5f5; color: #a40e26; margin: 12px 0;">
               <strong>Предупреждение безопасности:</strong> {{ item.response.safetyNotice }}
@@ -117,6 +127,7 @@
               @for (citation of item.response.citations; track citation.claimId) {
                 <div class="source-box" style="background: #f8fafc; border-left: 3px solid #1a7f37; padding: 10px 14px; margin-bottom: 8px; border-radius: 0 4px 4px 0;">
                   <strong>{{ citation.subject }} · {{ citation.title }}</strong>
+                  <span class="badge">{{ citation.claimType }}</span>
                   <p style="margin: 4px 0; font-size: 0.9rem; color: #444;">{{ citation.claimText }}</p>
                   <div style="font-size: 0.85rem; color: #555;">
                     <b>Источник:</b> {{ citation.source.title }}
@@ -151,7 +162,7 @@
   <!-- Ask Form -->
   <form class="assistant-form" [formGroup]="form" (ngSubmit)="ask()">
     <label class="field" for="assistant-question" style="font-weight: 600; margin-bottom: 6px; display: block;">
-      Задайте вопрос по проверенной базе знаний
+      Задайте вопрос — помощник сначала проверит базу знаний, затем сможет ответить на общий вопрос
     </label>
     <textarea
       id="assistant-question"
@@ -166,7 +177,7 @@
     }
     <div style="display: flex; justify-content: flex-end; margin-top: 8px;">
       <button class="btn" type="submit" [disabled]="loading()">
-        {{ loading() ? 'Поиск в базе и генерация…' : 'Отправить вопрос' }}
+        {{ loading() ? 'Поиск в базе…' : 'Отправить вопрос' }}
       </button>
     </div>
   </form>

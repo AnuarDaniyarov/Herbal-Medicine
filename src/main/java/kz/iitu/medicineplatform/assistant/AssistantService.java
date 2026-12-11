@@ -2,8 +2,10 @@ package kz.iitu.medicineplatform.assistant;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,23 +27,19 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-@Transactional
 public class AssistantService {
     private static final Logger log = LoggerFactory.getLogger(AssistantService.class);
     private static final Pattern TOKEN_SPLIT = Pattern.compile("[^\\p{L}\\p{N}]+");
     private static final Set<String> STOP_WORDS = Set.of("что", "это", "как", "для", "при", "есть", "можно",
             "какие", "какой", "какая", "про", "или", "the", "what", "with", "from", "and", "for");
-    private static final List<String> SAFETY_TERMS = List.of("дозиров", "доза", "дозу", "дозы", "сколько принимать", "как пить",
-            "беремен", "жүктілік", "жүкті", "дет", "ребен", "ребён", "бала", "балалар", "емізу",
-            "взаимодейств", "совместим", "антидепрессант", "өзара әрекеттесу", "дәрімен үйлес",
-            "рак", "инфаркт", "инсульт", "диабет", "диагноз", "лечить", "лечение", "вылеч", "емдеу",
-            "dose", "dosage", "pregnan", "breastfeed", "child", "children", "interact", "treat", "diagnos");
-    private static final String SAFETY_NOTICE = "Я не могу давать схемы лечения, оценивать безопасность для конкретного человека или советовать сочетания. Обратитесь к врачу или фармацевту; эта платформа предназначена только для поиска справочных сведений.";
-    private static final String NO_EVIDENCE = "В проверенной базе знаний нет подходящих сведений. Я не буду дополнять ответ догадками.";
+    private static final String SAFETY_NOTICE = SafetyPolicy.SAFETY_NOTICE;
+    private static final String NO_EVIDENCE = "В базе знаний нет подходящих сведений с указанием источника. Я не буду дополнять ответ догадками.";
 
     private final AssistantConversationRepository conversations;
     private final AssistantMessageRepository messages;
@@ -51,6 +49,9 @@ public class AssistantService {
     private final SourceExtractiveAnswerGenerator extractiveFallback;
     private final EmbeddingService embeddingService;
     private final EmbeddingIndexer embeddingIndexer;
+    private final TransactionTemplate transactionTemplate;
+    private final kz.iitu.medicineplatform.search.SearchTermAnalyzer termAnalyzer;
+
     @Value("${search.vector.enabled:false}")
     private boolean vectorSearchEnabled;
 
@@ -58,7 +59,9 @@ public class AssistantService {
                             AssistantMessageSourceRepository messageSources, KnowledgeClaimRepository claims,
                             AssistantAnswerGenerator generator, SourceExtractiveAnswerGenerator extractiveFallback,
                             EmbeddingService embeddingService,
-                            org.springframework.beans.factory.ObjectProvider<EmbeddingIndexer> indexerProvider) {
+                            org.springframework.beans.factory.ObjectProvider<EmbeddingIndexer> indexerProvider,
+                            PlatformTransactionManager transactionManager,
+                            kz.iitu.medicineplatform.search.SearchTermAnalyzer termAnalyzer) {
         this.conversations = conversations;
         this.messages = messages;
         this.messageSources = messageSources;
@@ -67,52 +70,107 @@ public class AssistantService {
         this.extractiveFallback = extractiveFallback;
         this.embeddingService = embeddingService;
         this.embeddingIndexer = indexerProvider.getIfAvailable();
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.termAnalyzer = termAnalyzer;
     }
 
+    private record PreparedTurn(Long conversationId, List<KnowledgeClaimResponse> evidence, AssistantResponse earlyResponse) {}
+
     public AssistantResponse ask(AssistantRequest request, UserAccount account) {
-        AssistantConversation conversation = request.conversationId() == null
-                ? conversations.save(new AssistantConversation(account))
-                : conversations.findByIdAndUser_Id(request.conversationId(), account.getId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation was not found"));
-        conversation.touch();
         String rawQuestion = request.question().trim();
-        String normalizedQuestion = Normalizer.normalize(rawQuestion.toLowerCase(Locale.ROOT), Normalizer.Form.NFKC);
-        messages.save(new AssistantMessage(conversation, AssistantMessage.Role.USER, rawQuestion, null));
 
-        if (requiresSafetyRedirect(normalizedQuestion)) {
-            AssistantMessage response = messages.save(new AssistantMessage(conversation, AssistantMessage.Role.ASSISTANT,
-                    SAFETY_NOTICE, "SAFETY_REDIRECT"));
-            return new AssistantResponse(conversation.getId(), response.getContent(), "SAFETY_REDIRECT",
-                    "SAFETY_RULE", false, SAFETY_NOTICE, List.of());
+        // Шаг 1 (короткая транзакция): проверка прав, сохранение вопроса, поиск доказательств
+        PreparedTurn prepared = transactionTemplate.execute(status -> {
+            AssistantConversation conversation = request.conversationId() == null
+                    ? conversations.save(new AssistantConversation(account))
+                    : conversations.findByIdAndUser_Id(request.conversationId(), account.getId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation was not found"));
+            conversation.touch();
+
+            messages.save(new AssistantMessage(conversation, AssistantMessage.Role.USER, rawQuestion, null));
+
+            // Фильтр безопасности (R5: использует SafetyPolicy с границами слов)
+            if (SafetyPolicy.requiresSafetyRedirect(rawQuestion)) {
+                AssistantMessage responseMsg = messages.save(new AssistantMessage(conversation, AssistantMessage.Role.ASSISTANT,
+                        SAFETY_NOTICE, "SAFETY_REDIRECT"));
+                return new PreparedTurn(conversation.getId(), List.of(),
+                        new AssistantResponse(conversation.getId(), responseMsg.getContent(), "SAFETY_REDIRECT",
+                                "SAFETY_RULE", false, SAFETY_NOTICE, List.of()));
+            }
+
+            String normalizedQuestion = Normalizer.normalize(rawQuestion.toLowerCase(Locale.ROOT), Normalizer.Form.NFKC);
+            List<KnowledgeClaimResponse> evidence = retrieve(normalizedQuestion);
+
+            return new PreparedTurn(conversation.getId(), evidence, null);
+        });
+
+        if (prepared.earlyResponse() != null) {
+            return prepared.earlyResponse();
         }
 
-        List<KnowledgeClaimResponse> evidence = retrieve(normalizedQuestion);
-        if (evidence.isEmpty()) {
-            AssistantMessage response = messages.save(new AssistantMessage(conversation, AssistantMessage.Role.ASSISTANT,
-                    NO_EVIDENCE, "NO_EVIDENCE"));
-            return new AssistantResponse(conversation.getId(), response.getContent(), "NO_EVIDENCE",
-                    "SOURCE_EXTRACTIVE", false, SAFETY_NOTICE, List.of());
-        }
-
+        // Шаг 2 (ВНЕ транзакции, R16): обращение к LLM не держит соединение с базой данных
+        List<KnowledgeClaimResponse> evidence = prepared.evidence();
         AssistantGeneration generated = generator.generate(rawQuestion, evidence);
+        if (evidence.isEmpty()) {
+            if (!generated.isAiGenerated() || !"GENERAL_LLM".equals(generated.mode())) {
+                return transactionTemplate.execute(status -> {
+                    AssistantConversation conversation = conversations.findById(prepared.conversationId())
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation was not found"));
+                    AssistantMessage responseMsg = messages.save(new AssistantMessage(conversation,
+                            AssistantMessage.Role.ASSISTANT, NO_EVIDENCE, "NO_EVIDENCE"));
+                    return new AssistantResponse(conversation.getId(), responseMsg.getContent(), "NO_EVIDENCE",
+                            "SOURCE_EXTRACTIVE", false, SAFETY_NOTICE, List.of());
+                });
+            }
+            AssistantGeneration generalAnswer = generated;
+            return transactionTemplate.execute(status -> {
+                AssistantConversation conversation = conversations.findById(prepared.conversationId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation was not found"));
+                AssistantMessage responseMsg = messages.save(new AssistantMessage(conversation,
+                        AssistantMessage.Role.ASSISTANT, generalAnswer.answer(), "GENERAL_ANSWER"));
+                return new AssistantResponse(conversation.getId(), responseMsg.getContent(), "GENERAL_ANSWER",
+                        generalAnswer.mode(), true, SAFETY_NOTICE, List.of());
+            });
+        }
         Set<Long> availableIds = evidence.stream().map(KnowledgeClaimResponse::id)
                 .collect(java.util.stream.Collectors.toSet());
         if (generated.answer() == null || generated.answer().isBlank() || generated.citedClaimIds().isEmpty()
                 || !availableIds.containsAll(generated.citedClaimIds())) {
             generated = extractiveFallback.generate(rawQuestion, evidence);
         }
-        AssistantMessage response = messages.save(new AssistantMessage(conversation, AssistantMessage.Role.ASSISTANT,
-                generated.answer(), "EVIDENCE_FOUND"));
-        List<AssistantResponse.Citation> citations = new ArrayList<>();
-        for (KnowledgeClaimResponse claim : evidence) {
-            if (!generated.citedClaimIds().contains(claim.id())) continue;
-            messageSources.save(new AssistantMessageSource(response, sourceFor(claim), claim.sourceLocator(), claim.claimText()));
-            String subject = claim.plantName() != null ? claim.plantName() : claim.preparationName();
-            citations.add(new AssistantResponse.Citation(claim.id(), claim.title(), claim.claimText(), subject,
-                    claim.sourceLocator(), claim.source()));
-        }
-        return new AssistantResponse(conversation.getId(), generated.answer(), "EVIDENCE_FOUND", generated.mode(),
-                generated.isAiGenerated(), SAFETY_NOTICE, citations);
+
+        final AssistantGeneration finalGenerated = generated;
+
+        // Шаг 3 (короткая транзакция): сохранение ответа и источников
+        return transactionTemplate.execute(status -> {
+            AssistantConversation conversation = conversations.findById(prepared.conversationId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation was not found"));
+            AssistantMessage responseMsg = messages.save(new AssistantMessage(conversation, AssistantMessage.Role.ASSISTANT,
+                    finalGenerated.answer(), "EVIDENCE_FOUND"));
+
+            List<AssistantResponse.Citation> citations = new ArrayList<>();
+            // uq_assistant_message_source is unique on (message_id, source_id, source_locator).
+            // Two cited claims can legitimately share a source and a page — e.g. the valerian
+            // claims that both cite "Фармакопея РФ IV, ст. ФС.2.5.0007.15" — so the provenance
+            // row is written once per source+locator while both claims stay in the citations.
+            Set<String> storedSourceKeys = new java.util.HashSet<>();
+            for (KnowledgeClaimResponse claim : evidence) {
+                if (!finalGenerated.citedClaimIds().contains(claim.id())) continue;
+                kz.iitu.medicineplatform.source.DataSource claimSource = sourceFor(claim);
+                String sourceKey = (claimSource == null ? "null" : claimSource.getId())
+                        + "|" + nullToEmpty(claim.sourceLocator());
+                if (storedSourceKeys.add(sourceKey)) {
+                    messageSources.save(new AssistantMessageSource(responseMsg, claimSource,
+                            claim.sourceLocator(), claim.claimText()));
+                }
+                String subject = claim.plantName() != null ? claim.plantName() : claim.preparationName();
+                String claimTypeStr = claim.claimType() != null ? claim.claimType().name() : null;
+                citations.add(new AssistantResponse.Citation(claim.id(), claim.title(), claim.claimText(), subject,
+                        claim.sourceLocator(), claim.source(), claimTypeStr));
+            }
+            return new AssistantResponse(conversation.getId(), finalGenerated.answer(), "EVIDENCE_FOUND", finalGenerated.mode(),
+                    finalGenerated.isAiGenerated(), SAFETY_NOTICE, citations);
+        });
     }
 
     @Transactional(readOnly = true)
@@ -148,20 +206,22 @@ public class AssistantService {
     }
 
     private List<KnowledgeClaimResponse> retrieve(String normalizedQuestion) {
-        Set<String> terms = tokensFromNormalized(normalizedQuestion);
+        // Stemmed query terms, shared with the unified search (B2). Without stemming an
+        // inflected name such as "валерианы" matches neither "Валериана" via LIKE nor the
+        // claim's name tokens by equality, so the assistant found nothing for most questions.
+        List<String> terms = termAnalyzer.queryTerms(normalizedQuestion);
         if (terms.isEmpty()) return List.of();
 
-        // Hybrid search: combine keyword-based and vector-based results
-        java.util.LinkedHashMap<Long, KnowledgeClaim> merged = new java.util.LinkedHashMap<>();
-
-        // 1. Keyword search
-        java.util.LinkedHashSet<KnowledgeClaim> keywordCandidates = new java.util.LinkedHashSet<>();
+        // 1. Полнотекстовый / ключевой поиск
+        LinkedHashSet<KnowledgeClaim> keywordCandidates = new LinkedHashSet<>();
         for (String term : terms) {
-            keywordCandidates.addAll(claims.searchVerifiedCandidates(ReviewStatus.VERIFIED, term, PageRequest.of(0, 10)));
+            keywordCandidates.addAll(claims.searchPublishableCandidates(
+                    ReviewStatus.PUBLISHABLE, term, PageRequest.of(0, 15)));
             if (keywordCandidates.size() >= 30) break;
         }
 
-        // 2. Vector similarity search
+        // 2. Векторный семантический поиск
+        List<KnowledgeClaim> vectorCandidates = new ArrayList<>();
         if (vectorSearchEnabled) {
             try {
                 float[] queryEmbedding = embeddingService.embedQuery(normalizedQuestion);
@@ -172,49 +232,68 @@ public class AssistantService {
                     sb.append(queryEmbedding[i]);
                 }
                 sb.append(']');
-                String vectorStr = sb.toString();
-                List<KnowledgeClaim> vectorCandidates = claims.findNearestByEmbedding(
-                        ReviewStatus.VERIFIED.name(), embeddingService.modelId(), vectorStr, PageRequest.of(0, 10));
-                keywordCandidates.addAll(vectorCandidates);
+                vectorCandidates = claims.findNearestByEmbedding(
+                        KnowledgeClaimRepository.publishableStatusNames(), embeddingService.modelId(),
+                        sb.toString(), PageRequest.of(0, 15));
             } catch (RuntimeException exception) {
                 log.warn("Assistant vector search unavailable; returning keyword matches: {}", exception.getMessage());
             }
         }
 
-        if (keywordCandidates.isEmpty()) {
-            keywordCandidates.addAll(claims.findByReviewStatus(ReviewStatus.VERIFIED,
-                    PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "reviewedAt"))).getContent());
+        // Фильтрация ключевых кандидатов:
+        // Утверждение проходит, если совпало >= 2 токенов или 1 токен совпал с названием растения/препарата
+        List<KnowledgeClaim> qualifiedKeywordCandidates = keywordCandidates.stream()
+                .filter(claim -> isKeywordMatchQualified(claim, terms))
+                .toList();
+
+        if (qualifiedKeywordCandidates.isEmpty() && vectorCandidates.isEmpty()) {
+            return List.of();
         }
 
-        // Score and rank: keyword matches get higher priority, vector matches supplement
-        return keywordCandidates.stream()
-                .map(claim -> Map.entry(claim, score(claim, terms)))
-                .filter(entry -> entry.getValue() > 0)
-                .sorted(Map.Entry.<KnowledgeClaim, Integer>comparingByValue().reversed())
-                .limit(10)  // Increased from 5 to 10 for hybrid search
-                .map(entry -> KnowledgeClaimResponse.from(entry.getKey()))
+        // 3. Reciprocal Rank Fusion (RRF, R6/B2):
+        // Объединение рангов ключевого и векторного поиска: score = Σ 1 / (60 + rank)
+        Map<Long, Double> rrfScores = new HashMap<>();
+        Map<Long, KnowledgeClaim> claimById = new LinkedHashMap<>();
+
+        for (int rank = 0; rank < qualifiedKeywordCandidates.size(); rank++) {
+            KnowledgeClaim claim = qualifiedKeywordCandidates.get(rank);
+            claimById.putIfAbsent(claim.getId(), claim);
+            rrfScores.merge(claim.getId(), 1.0 / (60.0 + rank), Double::sum);
+        }
+
+        for (int rank = 0; rank < vectorCandidates.size(); rank++) {
+            KnowledgeClaim claim = vectorCandidates.get(rank);
+            claimById.putIfAbsent(claim.getId(), claim);
+            rrfScores.merge(claim.getId(), 1.0 / (60.0 + rank), Double::sum);
+        }
+
+        // Ограничиваем топ-3 наиболее релевантных утверждений (B5)
+        return rrfScores.entrySet().stream()
+                .sorted(Map.Entry.<Long, Double>comparingByValue().reversed())
+                .limit(3)
+                .map(e -> KnowledgeClaimResponse.from(claimById.get(e.getKey())))
                 .toList();
     }
 
-    private int score(KnowledgeClaim claim, Set<String> terms) {
-        String searchable = String.join(" ", claim.getTitle(), claim.getClaimText(),
-                claim.getPlant() == null ? "" : String.join(" ", claim.getPlant().getScientificName(),
-                        claim.getPlant().getDisplayName(), nullToEmpty(claim.getPlant().getNameRu()),
-                        nullToEmpty(claim.getPlant().getNameKk()), nullToEmpty(claim.getPlant().getSynonyms())),
-                claim.getPreparation() == null ? "" : claim.getPreparation().getName(),
-                claim.getInteractionPartner() == null ? "" : claim.getInteractionPartner());
-        String normalized = Normalizer.normalize(searchable.toLowerCase(Locale.ROOT), Normalizer.Form.NFKC);
-        Set<String> fields = tokensFromNormalized(normalized);
-        return (int) terms.stream().filter(fields::contains).count();
-    }
+    private boolean isKeywordMatchQualified(KnowledgeClaim claim, java.util.Collection<String> queryTerms) {
+        String plantNames = claim.getPlant() == null ? "" : String.join(" ",
+                nullToEmpty(claim.getPlant().getScientificName()),
+                nullToEmpty(claim.getPlant().getDisplayName()),
+                nullToEmpty(claim.getPlant().getNameRu()),
+                nullToEmpty(claim.getPlant().getNameKk()),
+                nullToEmpty(claim.getPlant().getSynonyms()));
+        String preparationName = claim.getPreparation() == null ? "" : nullToEmpty(claim.getPreparation().getName());
+        Set<String> nameTokens = termAnalyzer.documentTokens(plantNames + " " + preparationName);
 
-    private Set<String> tokensFromNormalized(String normalized) {
-        return TOKEN_SPLIT.splitAsStream(normalized).filter(token -> token.length() > 2 && !STOP_WORDS.contains(token))
-                .collect(java.util.stream.Collectors.toSet());
-    }
+        if (termAnalyzer.countMatches(queryTerms, nameTokens) > 0) {
+            return true;
+        }
 
-    private boolean requiresSafetyRedirect(String normalizedQuestion) {
-        return SAFETY_TERMS.stream().anyMatch(normalizedQuestion::contains);
+        String allSearchable = String.join(" ", nullToEmpty(claim.getTitle()), nullToEmpty(claim.getClaimText()),
+                nullToEmpty(claim.getInteractionPartner()), plantNames, preparationName);
+        Set<String> allTokens = termAnalyzer.documentTokens(allSearchable);
+
+        return termAnalyzer.countMatches(queryTerms, allTokens) >= 2;
     }
 
     private String nullToEmpty(String value) {
