@@ -1,4 +1,4 @@
-﻿#Requires -Version 7.0
+#Requires -Version 7.0
 # PowerShell script to generate V12__full_verified_knowledge_base_seed.sql
 #
 # This file is stored as UTF-8 WITHOUT a BOM and contains Cyrillic text.

@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -18,42 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: No file may start with a UTF-8 BOM
-        run: |
-          status=0
-          while IFS= read -r file; do
-            [ -f "$file" ] || continue
-            if [ "$(head -c3 "$file" | od -An -tx1 | tr -d ' \n')" = "efbbbf" ]; then
-              echo "::error file=$file::file starts with a UTF-8 BOM"
-              status=1
-            fi
-          done < <(git ls-files)
-          exit $status
+      # BOM, mojibake and the pwsh-7 requirement all live in one script so that
+      # `make lint` and this job cannot drift apart (R4, R18).
+      - name: Encoding hygiene
+        run: sh scripts/check-encoding.sh
 
-      - name: No double-encoded Cyrillic (mojibake) in tracked text
-        run: |
-          # The cp1251-over-UTF-8 signatures from defect R4. This workflow is
-          # excluded because it necessarily contains the patterns it searches for.
-          if git grep -nI -e 'Р¤' -e 'Р“' -e 'РњР' \
-               -- . ':!.github/workflows/ci.yml' ; then
-            echo "::error::found double-encoded Cyrillic; regenerate the seed with pwsh 7+"
-            exit 1
-          fi
-          echo "no mojibake signatures found"
-
-      - name: Cyrillic PowerShell scripts must refuse Windows PowerShell 5.1
-        run: |
-          # A BOM-less script with non-ASCII text is decoded as cp1251 by PS 5.1,
-          # which is how the R4 mojibake was produced. Require pwsh 7 explicitly.
-          status=0
-          for file in scripts/*.ps1; do
-            [ -f "$file" ] || continue
-            if LC_ALL=C grep -qP '[^\x00-\x7F]' "$file" && ! grep -qi '^#Requires -Version 7' "$file"; then
-              echo "::error file=$file::non-ASCII script without '#Requires -Version 7.0'"
-              status=1
-            fi
-          done
-          exit $status
+      - name: Makefile targets resolve
+        run: make help
 
   backend:
     name: Backend (H2 + Postgres migrations via Testcontainers)

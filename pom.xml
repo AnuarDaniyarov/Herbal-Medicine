@@ -170,6 +170,24 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!-- Trains the AChE baseline without Docker, the same command on every OS:
+                 ./mvnw -q compile exec:java
+                 Paths can be overridden through the exec.arguments property.
+                 The Docker "train" profile runs the same main class. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.6.0</version>
+                <configuration>
+                    <mainClass>kz.iitu.medicineplatform.ml.TrainAcheBaseline</mainClass>
+                    <arguments>
+                        <argument>--data</argument>
+                        <argument>data/processed</argument>
+                        <argument>--out</argument>
+                        <argument>data/processed/ache-baseline-model.json</argument>
+                    </arguments>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 

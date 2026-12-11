@@ -1,2 +1,7 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+
+# make and sh refuse CRLF: a recipe line or shebang with a trailing \r fails on
+# Linux and macOS, so keep these LF even in a Windows working copy.
+/Makefile text eol=lf
+*.sh text eol=lf
