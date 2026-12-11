@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on:
   push:
@@ -69,7 +69,7 @@ jobs:
 
       - name: Verify
         # Docker is present on the runner, so PostgresVectorMigrationTest runs
-        # here instead of skipping: this job covers db/postgres-migration too.
+        # here instead of skipping: this job covers db/vendor/postgresql too.
         run: ./mvnw -B verify
 
       - name: Upload test reports

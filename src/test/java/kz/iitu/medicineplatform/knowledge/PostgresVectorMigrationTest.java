@@ -44,8 +44,9 @@ class PostgresVectorMigrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.flyway.locations",
-                () -> "classpath:db/migration,classpath:db/postgres-migration");
+        // No flyway.locations override: the profile value resolves {vendor} to
+        // db/vendor/postgresql against this container, so this test runs exactly
+        // the migration set production runs.
         registry.add("search.vector.enabled", () -> "true");
     }
 
