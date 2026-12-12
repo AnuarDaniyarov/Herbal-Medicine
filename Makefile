@@ -46,5 +46,5 @@ import: ## Load prepared IMPPAT CSVs into the database (set DB_* first)
 		-v ON_ERROR_STOP=1 -f scripts/import-imppat.sql
 
 lint: ## Check formatting and encoding hygiene
-	cd frontend && npx --yes prettier@3.8.1 --check "src/**/*.{ts,html,scss,json}"
+	cd frontend && npm run format:check
 	sh scripts/check-encoding.sh

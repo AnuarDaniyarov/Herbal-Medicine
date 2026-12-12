@@ -173,6 +173,53 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!-- Line coverage gate (spec item F6). The version comes from the Spring
+                 Boot parent. `./mvnw verify` writes target/site/jacoco/index.html and
+                 fails when a guarded package drops below its floor. -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals><goal>prepare-agent</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                    <!-- Floors from the spec, measured without Docker (the Postgres
+                         test skipped): assistant 71 %, knowledge 78 %, auth 78 %,
+                         search 67 %, prediction 82 %. Raise them, never lower them. -->
+                    <execution>
+                        <id>check</id>
+                        <phase>verify</phase>
+                        <goals><goal>check</goal></goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>PACKAGE</element>
+                                    <includes>
+                                        <include>kz.iitu.medicineplatform.assistant</include>
+                                        <include>kz.iitu.medicineplatform.knowledge</include>
+                                        <include>kz.iitu.medicineplatform.auth</include>
+                                        <include>kz.iitu.medicineplatform.search</include>
+                                        <include>kz.iitu.medicineplatform.prediction</include>
+                                    </includes>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.60</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <!-- Data pipeline entry points, the same command on every OS and without
                  Docker. A plugin configuration always wins over a command-line
                  property, so each step gets its own execution id instead:

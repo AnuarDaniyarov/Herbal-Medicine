@@ -3,14 +3,19 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { AssistantApiService } from '../core/assistant-api.service';
-import { AssistantHistoryEntry, AssistantHistoryMessage, AssistantResponse } from '../core/api.models';
+import {
+  AssistantHistoryEntry,
+  AssistantHistoryMessage,
+  AssistantResponse,
+} from '../core/api.models';
 import { AuthApiService } from '../core/auth-api.service';
 
 @Component({
   selector: 'app-assistant',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, DatePipe],
-  templateUrl: './assistant.html'
+  templateUrl: './assistant.html',
+  styleUrl: './assistant.scss',
 })
 export class AssistantPage implements OnInit {
   private readonly fb = inject(FormBuilder);
@@ -29,7 +34,9 @@ export class AssistantPage implements OnInit {
   readonly selectedConversation = signal<AssistantHistoryMessage[]>([]);
   readonly conversationLoading = signal(false);
   readonly conversationError = signal('');
-  readonly form = this.fb.group({ question: ['', [Validators.required, Validators.maxLength(2000)]] });
+  readonly form = this.fb.group({
+    question: ['', [Validators.required, Validators.maxLength(2000)]],
+  });
 
   private readonly authHistoryEffect = effect(() => {
     if (!this.auth.initialized()) return;
@@ -49,7 +56,7 @@ export class AssistantPage implements OnInit {
     'Какие показания к применению валерианы лекарственной?',
     'Какие есть противопоказания у зверобоя?',
     'Какие травы обладают отхаркивающим действием?',
-    'Какие показания к применению ромашки аптечной?'
+    'Какие показания к применению ромашки аптечной?',
   ];
 
   answerModeDescription(response: AssistantResponse): string {
@@ -66,7 +73,7 @@ export class AssistantPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.route.queryParams.subscribe(params => {
+    this.route.queryParams.subscribe((params) => {
       const q = params['q'];
       const conversationId = Number(params['conversationId']);
       if (Number.isSafeInteger(conversationId) && conversationId > 0) {
@@ -79,11 +86,12 @@ export class AssistantPage implements OnInit {
 
   loadHistory(): void {
     this.api.history().subscribe({
-      next: page => {
+      next: (page) => {
         this.history.set(page.content);
         this.historyError.set('');
       },
-      error: err => this.historyError.set(err?.error?.message || 'Не удалось загрузить историю диалогов.')
+      error: (err) =>
+        this.historyError.set(err?.error?.message || 'Не удалось загрузить историю диалогов.'),
     });
   }
 
@@ -96,34 +104,39 @@ export class AssistantPage implements OnInit {
     const question = this.form.controls.question.value?.trim();
     if (!question) return;
     this.loading.set(true);
-    this.api.ask({
-      question,
-      ...(this.conversationId() ? { conversationId: this.conversationId() } : {})
-    }).subscribe({
-      next: response => {
-        this.conversationId.set(response.conversationId);
-        this.responses.update(items => [...items, { question, response }]);
-        this.history.update(items => [
-          {
-            conversationId: response.conversationId,
-            updatedAt: new Date().toISOString(),
-            lastQuestion: question,
-            lastAnswer: response.answer,
-            lastStatus: response.status
-          },
-          ...items.filter(item => item.conversationId !== response.conversationId)
-        ]);
-        this.historyError.set('');
-        this.form.reset();
-        this.loading.set(false);
-      },
-      error: err => {
-        this.error.set(err?.status === 401
-          ? 'Чтобы пользоваться помощником и сохранять историю, войдите в аккаунт.'
-          : err?.error?.message || 'Запрос не выполнен. Проверьте подключение и повторите попытку.');
-        this.loading.set(false);
-      }
-    });
+    this.api
+      .ask({
+        question,
+        ...(this.conversationId() ? { conversationId: this.conversationId() } : {}),
+      })
+      .subscribe({
+        next: (response) => {
+          this.conversationId.set(response.conversationId);
+          this.responses.update((items) => [...items, { question, response }]);
+          this.history.update((items) => [
+            {
+              conversationId: response.conversationId,
+              updatedAt: new Date().toISOString(),
+              lastQuestion: question,
+              lastAnswer: response.answer,
+              lastStatus: response.status,
+            },
+            ...items.filter((item) => item.conversationId !== response.conversationId),
+          ]);
+          this.historyError.set('');
+          this.form.reset();
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.error.set(
+            err?.status === 401
+              ? 'Чтобы пользоваться помощником и сохранять историю, войдите в аккаунт.'
+              : err?.error?.message ||
+                  'Запрос не выполнен. Проверьте подключение и повторите попытку.',
+          );
+          this.loading.set(false);
+        },
+      });
   }
 
   selectHistory(entry: AssistantHistoryEntry): void {
@@ -138,15 +151,17 @@ export class AssistantPage implements OnInit {
     this.conversationLoading.set(true);
     this.conversationError.set('');
     this.api.conversation(conversationId).subscribe({
-      next: messages => {
+      next: (messages) => {
         this.selectedConversation.set(messages);
         this.conversationLoading.set(false);
       },
-      error: err => {
+      error: (err) => {
         this.conversationId.set(undefined);
-        this.conversationError.set(err?.error?.message || 'Не удалось загрузить сообщения диалога.');
+        this.conversationError.set(
+          err?.error?.message || 'Не удалось загрузить сообщения диалога.',
+        );
         this.conversationLoading.set(false);
-      }
+      },
     });
   }
 
