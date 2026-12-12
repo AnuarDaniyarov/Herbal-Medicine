@@ -46,10 +46,12 @@ export class ComparisonPage {
           key,
           name: first.assay.name,
           unit: first.unit,
-          byCandidate: Object.fromEntries(candidates.map((candidate, index) => [
-            candidate.compound.id,
-            measurementsByCandidate[index].get(key) ?? [],
-          ])),
+          byCandidate: Object.fromEntries(
+            candidates.map((candidate, index) => [
+              candidate.compound.id,
+              measurementsByCandidate[index].get(key) ?? [],
+            ]),
+          ),
         };
       });
   });
@@ -74,10 +76,10 @@ export class ComparisonPage {
           const removed = this.selection.forget(stale);
           const left = this.selection.count();
           this.error.set(
-            `Из сохранённого выбора удалено ${removed.length} ${this.plural(removed.length)}: в текущем каталоге их больше нет. `
-            + (left >= 2
-              ? `Осталось кандидатов: ${left}. Нажмите «Сравнить кандидатов» ещё раз.`
-              : 'Выберите кандидатов в каталоге соединений заново.')
+            `Из сохранённого выбора удалено ${removed.length} ${this.plural(removed.length)}: в текущем каталоге их больше нет. ` +
+              (left >= 2
+                ? `Осталось кандидатов: ${left}. Нажмите «Сравнить кандидатов» ещё раз.`
+                : 'Выберите кандидатов в каталоге соединений заново.'),
           );
         } else {
           this.error.set(message || 'Не удалось выполнить сравнение.');

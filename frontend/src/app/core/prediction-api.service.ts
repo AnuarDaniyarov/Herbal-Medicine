@@ -10,9 +10,14 @@ export class PredictionApiService {
   private readonly base = environment.apiBaseUrl;
   predict(request: PredictionRequest): Observable<Prediction> {
     return this.http.get<{ token: string }>('/api/auth/csrf').pipe(
-      switchMap(({ token }) => this.http.post<Prediction>(`${this.base}/predictions`, request,
-        { headers: { 'X-XSRF-TOKEN': token } }))
+      switchMap(({ token }) =>
+        this.http.post<Prediction>(`${this.base}/predictions`, request, {
+          headers: { 'X-XSRF-TOKEN': token },
+        }),
+      ),
     );
   }
-  prediction(id: number): Observable<Prediction> { return this.http.get<Prediction>(`${this.base}/predictions/${id}`); }
+  prediction(id: number): Observable<Prediction> {
+    return this.http.get<Prediction>(`${this.base}/predictions/${id}`);
+  }
 }

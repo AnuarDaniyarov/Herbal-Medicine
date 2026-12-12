@@ -8,7 +8,7 @@ import { PageResponse, Preparation } from '../core/api.models';
   selector: 'app-preparations',
   standalone: true,
   imports: [RouterLink, FormsModule],
-  templateUrl: './preparations.html'
+  templateUrl: './preparations.html',
 })
 export class PreparationsPage {
   private readonly api = inject(PreparationApiService);
@@ -26,16 +26,17 @@ export class PreparationsPage {
   load(): void {
     this.loading.set(true);
     this.error.set('');
-    this.api.preparations({ query: this.query, dosageForm: this.dosageForm, page: this.page, size: 24 })
+    this.api
+      .preparations({ query: this.query, dosageForm: this.dosageForm, page: this.page, size: 24 })
       .subscribe({
-        next: res => {
+        next: (res) => {
           this.result.set(res);
           this.loading.set(false);
         },
-        error: err => {
+        error: (err) => {
           this.error.set(err.error?.message || 'Не удалось загрузить каталог препаратов');
           this.loading.set(false);
-        }
+        },
       });
   }
 

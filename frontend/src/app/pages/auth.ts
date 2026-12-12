@@ -8,7 +8,7 @@ import { AuthApiService } from '../core/auth-api.service';
   selector: 'app-auth',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
-  templateUrl: './auth.html'
+  templateUrl: './auth.html',
 })
 export class AuthPage {
   private readonly fb = inject(FormBuilder);
@@ -22,11 +22,11 @@ export class AuthPage {
   readonly form = this.fb.group({
     displayName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(200)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(320)]],
-    password: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(128)]]
+    password: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(128)]],
   });
 
   constructor() {
-    this.registerMode.set(this.route.snapshot.url.some(segment => segment.path === 'register'));
+    this.registerMode.set(this.route.snapshot.url.some((segment) => segment.path === 'register'));
   }
 
   submit(): void {
@@ -48,11 +48,16 @@ export class AuthPage {
           this.form.reset();
         } else {
           const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-          const safeReturnUrl = returnUrl?.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : '/';
+          const safeReturnUrl =
+            returnUrl?.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : '/';
           void this.router.navigateByUrl(safeReturnUrl);
         }
       },
-      error: error => this.error.set(error?.error?.message || 'Не удалось выполнить запрос. Проверьте данные и повторите попытку.')
+      error: (error) =>
+        this.error.set(
+          error?.error?.message ||
+            'Не удалось выполнить запрос. Проверьте данные и повторите попытку.',
+        ),
     });
   }
 }

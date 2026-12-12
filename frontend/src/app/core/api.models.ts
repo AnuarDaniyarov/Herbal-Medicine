@@ -207,7 +207,7 @@ export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
   PENDING: 'Ожидает проверки',
   SOURCE_CITED: 'По источнику, без экспертной проверки',
   VERIFIED: 'Проверено экспертом',
-  REJECTED: 'Отклонено'
+  REJECTED: 'Отклонено',
 };
 
 export interface KnowledgeClaim {

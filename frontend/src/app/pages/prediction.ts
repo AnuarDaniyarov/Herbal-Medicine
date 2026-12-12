@@ -8,7 +8,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 const ACHE_ACTIVITY = 'imppat_ic50_e662faf14ac2';
 
-@Component({ selector: 'app-prediction', standalone: true, imports: [ReactiveFormsModule], templateUrl: './prediction.html' })
+@Component({
+  selector: 'app-prediction',
+  standalone: true,
+  imports: [ReactiveFormsModule],
+  templateUrl: './prediction.html',
+})
 export class PredictionPage {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
@@ -26,26 +31,32 @@ export class PredictionPage {
   });
 
   constructor() {
-    this.compoundQuery.valueChanges.pipe(
-      debounceTime(250),
-      distinctUntilChanged(),
-      switchMap(query => query.trim().length < 2
-        ? of([] as CompoundSummary[])
-        : this.api.compounds({ query: query.trim(), page: 0, size: 8 }).pipe(
-            map(page => page.content),
-            catchError(() => of([] as CompoundSummary[]))
-          )),
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe(compounds => this.compoundMatches.set(compounds));
+    this.compoundQuery.valueChanges
+      .pipe(
+        debounceTime(250),
+        distinctUntilChanged(),
+        switchMap((query) =>
+          query.trim().length < 2
+            ? of([] as CompoundSummary[])
+            : this.api.compounds({ query: query.trim(), page: 0, size: 8 }).pipe(
+                map((page) => page.content),
+                catchError(() => of([] as CompoundSummary[])),
+              ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((compounds) => this.compoundMatches.set(compounds));
 
-    this.form.controls.smiles.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(smiles => {
-      const selected = this.selectedCompound();
-      if (selected && smiles.trim() !== selected.canonicalSmiles) {
-        this.selectedCompound.set(null);
-        this.databaseMeasurements.set([]);
-        this.compoundQuery.setValue('', { emitEvent: false });
-      }
-    });
+    this.form.controls.smiles.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((smiles) => {
+        const selected = this.selectedCompound();
+        if (selected && smiles.trim() !== selected.canonicalSmiles) {
+          this.selectedCompound.set(null);
+          this.databaseMeasurements.set([]);
+          this.compoundQuery.setValue('', { emitEvent: false });
+        }
+      });
 
     const route = inject(ActivatedRoute);
     const compoundId = Number(route.snapshot.queryParamMap.get('compoundId'));
@@ -54,14 +65,18 @@ export class PredictionPage {
         const supported = assays.filter((assay) => assay.activityCode === ACHE_ACTIVITY);
         this.assays.set(supported);
         if (supported.length) this.form.controls.activityCode.setValue(ACHE_ACTIVITY);
-        else this.error.set('Сейчас доступен только исследовательский baseline для человеческой AChE IC50, но он не зарегистрирован в базе.');
+        else
+          this.error.set(
+            'Сейчас доступен только исследовательский baseline для человеческой AChE IC50, но он не зарегистрирован в базе.',
+          );
       },
       error: () => this.error.set('Не удалось загрузить список доступных типов оценки.'),
     });
     if (compoundId > 0) {
       this.api.compound(compoundId).subscribe({
-        next: compound => this.selectCompound(compound),
-        error: (err) => this.error.set(err.error?.message || 'Не удалось загрузить структуру соединения.'),
+        next: (compound) => this.selectCompound(compound),
+        error: (err) =>
+          this.error.set(err.error?.message || 'Не удалось загрузить структуру соединения.'),
       });
     }
   }
@@ -72,8 +87,8 @@ export class PredictionPage {
     this.compoundQuery.setValue(compound.name, { emitEvent: false });
     this.form.controls.smiles.setValue(compound.canonicalSmiles);
     this.api.measurements(compound.id).subscribe({
-      next: measurements => this.databaseMeasurements.set(measurements),
-      error: () => this.databaseMeasurements.set([])
+      next: (measurements) => this.databaseMeasurements.set(measurements),
+      error: () => this.databaseMeasurements.set([]),
     });
   }
 
@@ -94,15 +109,17 @@ export class PredictionPage {
     }
     this.loading.set(true);
     this.error.set('');
-    this.api.predict({
-      ...this.form.getRawValue(),
-      ...(this.selectedCompound() ? { compoundId: this.selectedCompound()!.id } : {})
-    }).subscribe({
-      next: (result) => this.router.navigate(['/predictions', result.predictionId]),
-      error: (error) => {
-        this.error.set(error.error?.message || 'Не удалось получить оценку.');
-        this.loading.set(false);
-      },
-    });
+    this.api
+      .predict({
+        ...this.form.getRawValue(),
+        ...(this.selectedCompound() ? { compoundId: this.selectedCompound()!.id } : {}),
+      })
+      .subscribe({
+        next: (result) => this.router.navigate(['/predictions', result.predictionId]),
+        error: (error) => {
+          this.error.set(error.error?.message || 'Не удалось получить оценку.');
+          this.loading.set(false);
+        },
+      });
   }
 }

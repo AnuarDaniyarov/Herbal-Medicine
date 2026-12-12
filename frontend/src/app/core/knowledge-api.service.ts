@@ -9,13 +9,16 @@ export class KnowledgeApiService {
 
   plantClaims(plantId: number, type?: ClaimType): Observable<PageResponse<KnowledgeClaim>> {
     return this.http.get<PageResponse<KnowledgeClaim>>('/api/knowledge/claims', {
-      params: { plantId, ...(type ? { type } : {}) }
+      params: { plantId, ...(type ? { type } : {}) },
     });
   }
 
-  preparationClaims(preparationId: number, type?: ClaimType): Observable<PageResponse<KnowledgeClaim>> {
+  preparationClaims(
+    preparationId: number,
+    type?: ClaimType,
+  ): Observable<PageResponse<KnowledgeClaim>> {
     return this.http.get<PageResponse<KnowledgeClaim>>('/api/knowledge/claims', {
-      params: { preparationId, ...(type ? { type } : {}) }
+      params: { preparationId, ...(type ? { type } : {}) },
     });
   }
 }

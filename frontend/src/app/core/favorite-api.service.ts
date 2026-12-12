@@ -22,9 +22,16 @@ export class FavoriteApiService {
     return this.http.delete<void>(`${this.base}/favorites/${id}`);
   }
 
-  check(params: { plantId?: number; compoundId?: number; preparationId?: number }): Observable<{ isFavorite: boolean; favoriteId?: number | null }> {
-    return this.http.get<{ isFavorite: boolean; favoriteId?: number | null }>(`${this.base}/favorites/check`, {
-      params: toHttpParams(params)
-    });
+  check(params: {
+    plantId?: number;
+    compoundId?: number;
+    preparationId?: number;
+  }): Observable<{ isFavorite: boolean; favoriteId?: number | null }> {
+    return this.http.get<{ isFavorite: boolean; favoriteId?: number | null }>(
+      `${this.base}/favorites/check`,
+      {
+        params: toHttpParams(params),
+      },
+    );
   }
 }

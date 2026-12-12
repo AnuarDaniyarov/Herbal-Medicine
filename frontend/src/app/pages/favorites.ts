@@ -10,7 +10,7 @@ import { AssistantHistoryEntry, FavoriteItem, PageResponse } from '../core/api.m
   selector: 'app-favorites',
   standalone: true,
   imports: [RouterLink, DatePipe],
-  templateUrl: './favorites.html'
+  templateUrl: './favorites.html',
 })
 export class FavoritesPage {
   private readonly api = inject(FavoriteApiService);
@@ -34,7 +34,7 @@ export class FavoritesPage {
   });
 
   constructor() {
-    this.route.queryParams.subscribe(params => {
+    this.route.queryParams.subscribe((params) => {
       if (params['tab'] === 'history') this.activeTab.set('history');
     });
   }
@@ -51,14 +51,14 @@ export class FavoritesPage {
 
     // Load Favorites
     this.api.favorites().subscribe({
-      next: data => {
+      next: (data) => {
         this.items.set(data);
         this.loading.set(false);
       },
-      error: err => {
+      error: (err) => {
         this.error.set(err.error?.message || 'Не удалось загрузить избранное.');
         this.loading.set(false);
-      }
+      },
     });
 
     // Load History
@@ -69,16 +69,16 @@ export class FavoritesPage {
     this.historyLoading.set(true);
     this.historyError.set('');
     this.assistantApi.history(pageIndex).subscribe({
-      next: page => {
+      next: (page) => {
         this.historyPage.set(page);
         this.historyPageIndex.set(pageIndex);
         this.historyItems.set(page.content);
         this.historyLoading.set(false);
       },
-      error: err => {
+      error: (err) => {
         this.historyError.set(err.error?.message || 'Не удалось загрузить историю запросов.');
         this.historyLoading.set(false);
-      }
+      },
     });
   }
 
@@ -94,10 +94,10 @@ export class FavoritesPage {
     this.notice.set('');
     this.api.remove(item.id).subscribe({
       next: () => {
-        this.items.update(list => list.filter(i => i.id !== item.id));
+        this.items.update((list) => list.filter((i) => i.id !== item.id));
         this.notice.set(`«${item.title}» удалено из избранного.`);
       },
-      error: err => this.error.set(err.error?.message || 'Не удалось удалить запись.')
+      error: (err) => this.error.set(err.error?.message || 'Не удалось удалить запись.'),
     });
   }
 }

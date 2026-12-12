@@ -34,7 +34,9 @@ describe('CandidateSelectionService', () => {
 
     expect(removed).toEqual([32141]);
     expect(selection.ids()).toEqual([42, 7]);
-    expect(JSON.parse(localStorage.getItem('medicine-platform.compare-candidate-ids') ?? '[]')).toEqual([42, 7]);
+    expect(
+      JSON.parse(localStorage.getItem('medicine-platform.compare-candidate-ids') ?? '[]'),
+    ).toEqual([42, 7]);
   });
 
   it('clears storage when forgetting the last remaining id', () => {

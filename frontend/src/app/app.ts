@@ -4,7 +4,12 @@ import { CandidateSelectionService } from './core/candidate-selection.service';
 import { AuthApiService } from './core/auth-api.service';
 import { ApiNoticeService } from './core/api-notice.service';
 
-@Component({ selector: 'app-root', imports: [RouterLink, RouterLinkActive, RouterOutlet], templateUrl: './app.html', styleUrl: './app.scss' })
+@Component({
+  selector: 'app-root',
+  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  templateUrl: './app.html',
+  styleUrl: './app.scss',
+})
 export class App {
   readonly selection = inject(CandidateSelectionService);
   readonly auth = inject(AuthApiService);
@@ -13,7 +18,7 @@ export class App {
   readonly sidebarOpen = signal(false);
 
   toggleSidebar(): void {
-    this.sidebarOpen.update(open => !open);
+    this.sidebarOpen.update((open) => !open);
   }
 
   closeSidebar(): void {
@@ -21,9 +26,11 @@ export class App {
   }
 
   logout(): void {
-    this.auth.logout().subscribe({ next: () => {
-      this.closeSidebar();
-      void this.router.navigateByUrl('/');
-    } });
+    this.auth.logout().subscribe({
+      next: () => {
+        this.closeSidebar();
+        void this.router.navigateByUrl('/');
+      },
+    });
   }
 }

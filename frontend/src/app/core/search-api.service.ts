@@ -9,7 +9,13 @@ export class SearchApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiBaseUrl;
 
-  search(params: { q: string; type?: string; claimType?: string; page?: number; size?: number }): Observable<SearchResponse> {
+  search(params: {
+    q: string;
+    type?: string;
+    claimType?: string;
+    page?: number;
+    size?: number;
+  }): Observable<SearchResponse> {
     let p = new HttpParams().set('q', params.q);
     if (params.type && params.type !== 'all') p = p.set('type', params.type);
     if (params.claimType && params.claimType !== 'all') p = p.set('claimType', params.claimType);

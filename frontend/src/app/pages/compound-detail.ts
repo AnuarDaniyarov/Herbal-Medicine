@@ -10,7 +10,7 @@ import { CandidateSelectionService } from '../core/candidate-selection.service';
   selector: 'app-compound-detail',
   standalone: true,
   imports: [RouterLink],
-  templateUrl: './compound-detail.html'
+  templateUrl: './compound-detail.html',
 })
 export class CompoundDetailPage {
   private readonly api = inject(ApiService);
@@ -39,30 +39,31 @@ export class CompoundDetailPage {
   constructor() {
     const id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
     this.api.compound(id).subscribe({
-      next: v => {
+      next: (v) => {
         this.compound.set(v);
         this.checkFavorite(v.id);
       },
-      error: e => this.error.set(e.error?.message || 'Соединение не найдено')
+      error: (e) => this.error.set(e.error?.message || 'Соединение не найдено'),
     });
     this.api.measurements(id).subscribe({
-      next: v => {
+      next: (v) => {
         this.measurements.set(v);
         this.measurementsError.set('');
       },
-      error: e => this.measurementsError.set(
-        e.error?.message || 'Не удалось загрузить экспериментальные измерения.'
-      )
+      error: (e) =>
+        this.measurementsError.set(
+          e.error?.message || 'Не удалось загрузить экспериментальные измерения.',
+        ),
     });
   }
 
   checkFavorite(compoundId: number): void {
     if (!this.authApi.currentAccount()) return;
     this.favoriteApi.check({ compoundId }).subscribe({
-      next: res => {
+      next: (res) => {
         this.isFavorite.set(res.isFavorite);
         this.favoriteId.set(res.favoriteId || null);
-      }
+      },
     });
   }
 
@@ -80,16 +81,16 @@ export class CompoundDetailPage {
           this.isFavorite.set(false);
           this.favoriteId.set(null);
           this.notice.set('Удалено из избранного.');
-        }
+        },
       });
     } else {
       this.favoriteApi.add({ compoundId: c.id }).subscribe({
-        next: fav => {
+        next: (fav) => {
           this.isFavorite.set(true);
           this.favoriteId.set(fav.id);
           this.notice.set('Добавлено в избранное.');
         },
-        error: err => this.error.set(err.error?.message || 'Не удалось сохранить в избранное.')
+        error: (err) => this.error.set(err.error?.message || 'Не удалось сохранить в избранное.'),
       });
     }
   }

@@ -28,13 +28,15 @@ export class PredictionResultPage {
 
   constructor() {
     this.api.prediction(this.resultId).subscribe({
-      next: result => {
+      next: (result) => {
         this.result.set(result);
         if (result.compoundId) {
-          this.api.measurements(result.compoundId).subscribe({ next: items => this.measurements.set(items) });
+          this.api
+            .measurements(result.compoundId)
+            .subscribe({ next: (items) => this.measurements.set(items) });
         }
       },
-      error: error => this.error.set(error.error?.message || 'Результат не найден'),
+      error: (error) => this.error.set(error.error?.message || 'Результат не найден'),
     });
   }
 }

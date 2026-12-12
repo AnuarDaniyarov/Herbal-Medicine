@@ -11,7 +11,12 @@ export class CandidateApiService {
   compare(candidateIds: number[], activityCode?: string): Observable<ComparisonResponse> {
     return this.http.get<{ token: string }>('/api/auth/csrf').pipe(
       map(() => void 0),
-      switchMap(() => this.http.post<ComparisonResponse>(`${this.base}/comparisons`, { candidateIds, activityCode }))
+      switchMap(() =>
+        this.http.post<ComparisonResponse>(`${this.base}/comparisons`, {
+          candidateIds,
+          activityCode,
+        }),
+      ),
     );
   }
   export(activityCode?: string, candidateIds?: number[]): Observable<Blob> {

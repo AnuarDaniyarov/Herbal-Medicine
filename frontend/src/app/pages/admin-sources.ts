@@ -8,7 +8,7 @@ import { CreateSourceRequest, PageResponse, PlatformStats, Source } from '../cor
   selector: 'app-admin-sources',
   standalone: true,
   imports: [ReactiveFormsModule],
-  templateUrl: './admin-sources.html'
+  templateUrl: './admin-sources.html',
 })
 export class AdminSourcesPage {
   private readonly fb = inject(FormBuilder);
@@ -29,8 +29,11 @@ export class AdminSourcesPage {
     publicationYear: [null as number | null, [Validators.min(1500), Validators.max(2100)]],
     doi: ['', Validators.maxLength(300)],
     url: ['', Validators.maxLength(2000)],
-    sourceType: ['ARTICLE' as 'ARTICLE' | 'REGISTRY' | 'MONOGRAPH' | 'DATASET' | 'OTHER', Validators.required],
-    licenseNote: ['', Validators.maxLength(5000)]
+    sourceType: [
+      'ARTICLE' as 'ARTICLE' | 'REGISTRY' | 'MONOGRAPH' | 'DATASET' | 'OTHER',
+      Validators.required,
+    ],
+    licenseNote: ['', Validators.maxLength(5000)],
   });
 
   constructor() {
@@ -40,11 +43,22 @@ export class AdminSourcesPage {
 
   load(pageIndex = this.pageIndex()): void {
     this.loading.set(true);
-    this.api.adminSources(pageIndex).pipe(finalize(() => this.loading.set(false))).subscribe({
-      next: page => { this.result.set(page); this.pageIndex.set(pageIndex); this.error.set(''); },
-      error: err => this.error.set(err?.status === 401 || err?.status === 403
-        ? 'Управление источниками доступно только администратору.' : 'Не удалось загрузить источники.')
-    });
+    this.api
+      .adminSources(pageIndex)
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: (page) => {
+          this.result.set(page);
+          this.pageIndex.set(pageIndex);
+          this.error.set('');
+        },
+        error: (err) =>
+          this.error.set(
+            err?.status === 401 || err?.status === 403
+              ? 'Управление источниками доступно только администратору.'
+              : 'Не удалось загрузить источники.',
+          ),
+      });
   }
 
   changePage(pageIndex: number): void {
@@ -53,8 +67,14 @@ export class AdminSourcesPage {
 
   loadStats(): void {
     this.api.adminStats().subscribe({
-      next: s => { this.stats.set(s); this.statsError.set(''); },
-      error: () => this.statsError.set('Не удалось загрузить сводную статистику. Проверьте доступ администратора и повторите обновление страницы.')
+      next: (s) => {
+        this.stats.set(s);
+        this.statsError.set('');
+      },
+      error: () =>
+        this.statsError.set(
+          'Не удалось загрузить сводную статистику. Проверьте доступ администратора и повторите обновление страницы.',
+        ),
     });
   }
 
@@ -62,16 +82,19 @@ export class AdminSourcesPage {
     this.reindexing.set(true);
     this.notice.set('');
     this.error.set('');
-    this.api.adminReindex().pipe(finalize(() => this.reindexing.set(false))).subscribe({
-      next: res => {
-        if (res.success) this.notice.set(res.message);
-        else this.error.set(res.message);
-        this.loadStats();
-      },
-      error: err => {
-        this.error.set(err?.error?.message || 'Не удалось переиндексировать эмбеддинги.');
-      }
-    });
+    this.api
+      .adminReindex()
+      .pipe(finalize(() => this.reindexing.set(false)))
+      .subscribe({
+        next: (res) => {
+          if (res.success) this.notice.set(res.message);
+          else this.error.set(res.message);
+          this.loadStats();
+        },
+        error: (err) => {
+          this.error.set(err?.error?.message || 'Не удалось переиндексировать эмбеддинги.');
+        },
+      });
   }
 
   submit(): void {
@@ -85,24 +108,33 @@ export class AdminSourcesPage {
     }
     this.saving.set(true);
     const sourceType = (value.sourceType || 'ARTICLE') as CreateSourceRequest['sourceType'];
-    this.api.createSource({
-      title: value.title!.trim(),
-      authors: value.authors?.trim() || null,
-      publicationYear: value.publicationYear || null,
-      doi: value.doi?.trim() || null,
-      url: value.url?.trim() || null,
-      sourceType,
-      licenseNote: value.licenseNote?.trim() || null
-    })
+    this.api
+      .createSource({
+        title: value.title!.trim(),
+        authors: value.authors?.trim() || null,
+        publicationYear: value.publicationYear || null,
+        doi: value.doi?.trim() || null,
+        url: value.url?.trim() || null,
+        sourceType,
+        licenseNote: value.licenseNote?.trim() || null,
+      })
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
-        next: source => {
+        next: (source) => {
           this.notice.set(`Источник «${source.title}» добавлен. Его ID: ${source.id}.`);
-          this.form.reset({ title: '', authors: '', publicationYear: null, doi: '', url: '', sourceType: 'ARTICLE', licenseNote: '' });
+          this.form.reset({
+            title: '',
+            authors: '',
+            publicationYear: null,
+            doi: '',
+            url: '',
+            sourceType: 'ARTICLE',
+            licenseNote: '',
+          });
           this.load();
           this.loadStats();
         },
-        error: err => this.error.set(err?.error?.message || 'Не удалось сохранить источник.')
+        error: (err) => this.error.set(err?.error?.message || 'Не удалось сохранить источник.'),
       });
   }
 }

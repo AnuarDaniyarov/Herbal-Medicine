@@ -9,7 +9,15 @@ import { CatalogQuery, toHttpParams } from './api-params';
 export class CompoundApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiBaseUrl;
-  compounds(query: CatalogQuery = {}): Observable<PageResponse<CompoundSummary>> { return this.http.get<PageResponse<CompoundSummary>>(`${this.base}/compounds`, { params: toHttpParams(query) }); }
-  compound(id: number): Observable<CompoundDetails> { return this.http.get<CompoundDetails>(`${this.base}/compounds/${id}`); }
-  measurements(id: number): Observable<ActivityMeasurement[]> { return this.http.get<ActivityMeasurement[]>(`${this.base}/compounds/${id}/measurements`); }
+  compounds(query: CatalogQuery = {}): Observable<PageResponse<CompoundSummary>> {
+    return this.http.get<PageResponse<CompoundSummary>>(`${this.base}/compounds`, {
+      params: toHttpParams(query),
+    });
+  }
+  compound(id: number): Observable<CompoundDetails> {
+    return this.http.get<CompoundDetails>(`${this.base}/compounds/${id}`);
+  }
+  measurements(id: number): Observable<ActivityMeasurement[]> {
+    return this.http.get<ActivityMeasurement[]>(`${this.base}/compounds/${id}/measurements`);
+  }
 }
