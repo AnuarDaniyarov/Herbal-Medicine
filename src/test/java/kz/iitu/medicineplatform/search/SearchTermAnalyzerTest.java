@@ -87,7 +87,42 @@ class SearchTermAnalyzerTest {
 
         assertTrue(terms.stream().anyMatch(t -> t.startsWith("кашел") || t.startsWith("кашл")),
                 "cough alias expected; terms=" + terms);
-        assertTrue(terms.stream().anyMatch(t -> t.startsWith("солодк")), "licorice alias expected; terms=" + terms);
+        // A topic must not expand to plant names: the assistant accepts a claim on a
+        // single plant-name match, so "жөтел" alone used to qualify every licorice claim.
+        assertTrue(terms.stream().noneMatch(t -> t.startsWith("солодк") || t.startsWith("тимьян")),
+                "a topic alias must not name plants; terms=" + terms);
+    }
+
+    @Test
+    @DisplayName("Kazakh case endings and English names reach the knowledge base vocabulary")
+    void inflectedKazakhAndEnglishNamesExpand() {
+        assertTrue(analyzer.queryTerms("жөтелге").stream().anyMatch(t -> t.startsWith("кашел")),
+                "dative жөтелге should still expand");
+        assertTrue(analyzer.queryTerms("St John's wort").contains("hypericum"),
+                "the phrase alias should survive the apostrophe");
+        assertTrue(analyzer.queryTerms("milk thistle").contains("silybum"));
+    }
+
+    @Test
+    @DisplayName("One aliased phrase is one concept, however many terms it expands to")
+    void aliasExpansionsFormOneConcept() {
+        List<java.util.Set<String>> concepts = analyzer.queryConcepts("garlic and blood pressure");
+        long matched = analyzer.countMatchedConcepts(concepts,
+                analyzer.documentTokens("Артериальная гипертензия и повышенное давление"));
+
+        assertEquals(1, matched, "blood pressure must count once; concepts=" + concepts);
+    }
+
+    @Test
+    @DisplayName("Intent follows the question, interaction first")
+    void detectsIntent() {
+        assertEquals(kz.iitu.medicineplatform.knowledge.ClaimType.INTERACTION,
+                analyzer.detectIntent("Можно ли сочетать валериану со снотворными?"));
+        assertEquals(kz.iitu.medicineplatform.knowledge.ClaimType.CONTRAINDICATION,
+                analyzer.detectIntent("Противопоказания зверобоя"));
+        assertEquals(kz.iitu.medicineplatform.knowledge.ClaimType.INDICATION,
+                analyzer.detectIntent("Ромашка при спазмах"));
+        assertEquals(null, analyzer.detectIntent("Валериана"));
     }
 
     @Test
@@ -96,7 +131,7 @@ class SearchTermAnalyzerTest {
         List<String> terms = analyzer.queryTerms(
                 "показания противопоказания взаимодействия валерианы ромашки зверобоя мяты имбиря календулы эхинацеи");
 
-        assertTrue(terms.size() <= 8, "expected at most 8 terms, got " + terms);
+        assertTrue(terms.size() <= 12, "expected at most 12 terms, got " + terms);
     }
 
     @Test

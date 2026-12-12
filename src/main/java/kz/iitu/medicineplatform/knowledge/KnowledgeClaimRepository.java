@@ -69,6 +69,7 @@ public interface KnowledgeClaimRepository extends JpaRepository<KnowledgeClaim, 
             where kc.review_status in (:statuses)
               and kc.embedding IS NOT NULL
               and kc.embedding_model = :modelId
+              and (kc.embedding <=> CAST(:embedding AS vector)) <= :maxDistance
             order by kc.embedding <=> CAST(:embedding AS vector)
             limit :limit
             """, nativeQuery = true)
@@ -76,6 +77,7 @@ public interface KnowledgeClaimRepository extends JpaRepository<KnowledgeClaim, 
             @org.springframework.data.repository.query.Param("statuses") Collection<String> statuses,
             @org.springframework.data.repository.query.Param("modelId") String modelId,
             @org.springframework.data.repository.query.Param("embedding") String embedding,
+            @org.springframework.data.repository.query.Param("maxDistance") double maxDistance,
             @org.springframework.data.repository.query.Param("limit") int limit);
 
     @org.springframework.data.jpa.repository.Query("""
@@ -93,10 +95,22 @@ public interface KnowledgeClaimRepository extends JpaRepository<KnowledgeClaim, 
         return ReviewStatus.PUBLISHABLE.stream().map(ReviewStatus::name).toList();
     }
 
+    /** Nearest claims with no distance cut-off: every claim is some distance away. */
     default java.util.List<KnowledgeClaim> findNearestByEmbedding(
             Collection<String> statuses, String modelId, String embedding, Pageable pageable) {
+        // Cosine distance never exceeds 2, so this keeps every row.
+        return findNearestByEmbedding(statuses, modelId, embedding, 2.0, pageable);
+    }
+
+    /**
+     * Nearest claims whose cosine distance to the query is at most {@code maxDistance}
+     * (spec item B2). Without a cut-off the 15 nearest claims are returned for any
+     * question at all, so a vector-enabled assistant could never answer NO_EVIDENCE.
+     */
+    default java.util.List<KnowledgeClaim> findNearestByEmbedding(
+            Collection<String> statuses, String modelId, String embedding, double maxDistance, Pageable pageable) {
         int limit = pageable.isPaged() ? pageable.getPageSize() : 10;
-        java.util.List<Long> ids = findNearestIdsByEmbedding(statuses, modelId, embedding, limit);
+        java.util.List<Long> ids = findNearestIdsByEmbedding(statuses, modelId, embedding, maxDistance, limit);
         if (ids.isEmpty()) {
             return java.util.List.of();
         }

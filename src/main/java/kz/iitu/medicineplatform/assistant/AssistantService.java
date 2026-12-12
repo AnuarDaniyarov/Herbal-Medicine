@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import kz.iitu.medicineplatform.auth.UserAccount;
+import kz.iitu.medicineplatform.knowledge.ClaimType;
 import kz.iitu.medicineplatform.knowledge.KnowledgeClaim;
 import kz.iitu.medicineplatform.knowledge.KnowledgeClaimRepository;
 import kz.iitu.medicineplatform.knowledge.KnowledgeClaimResponse;
@@ -54,6 +55,10 @@ public class AssistantService {
 
     @Value("${search.vector.enabled:false}")
     private boolean vectorSearchEnabled;
+
+    /** Cosine distance a vector candidate may not exceed (B2); tuned on the retrieval benchmark. */
+    @Value("${search.vector.max-distance:0.12}")
+    private double vectorMaxDistance;
 
     public AssistantService(AssistantConversationRepository conversations, AssistantMessageRepository messages,
                             AssistantMessageSourceRepository messageSources, KnowledgeClaimRepository claims,
@@ -205,6 +210,15 @@ public class AssistantService {
                         .toList())).toList();
     }
 
+    /**
+     * Evidence retrieval alone, without saving a conversation or calling a generator.
+     * Package-private for the retrieval benchmark, which scores exactly what ask() cites.
+     */
+    @Transactional(readOnly = true)
+    List<KnowledgeClaimResponse> retrieveEvidence(String rawQuestion) {
+        return retrieve(Normalizer.normalize(rawQuestion.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFKC));
+    }
+
     private List<KnowledgeClaimResponse> retrieve(String normalizedQuestion) {
         // Stemmed query terms, shared with the unified search (B2). Without stemming an
         // inflected name such as "валерианы" matches neither "Валериана" via LIKE nor the
@@ -234,7 +248,7 @@ public class AssistantService {
                 sb.append(']');
                 vectorCandidates = claims.findNearestByEmbedding(
                         KnowledgeClaimRepository.publishableStatusNames(), embeddingService.modelId(),
-                        sb.toString(), PageRequest.of(0, 15));
+                        sb.toString(), vectorMaxDistance, PageRequest.of(0, 15));
             } catch (RuntimeException exception) {
                 log.warn("Assistant vector search unavailable; returning keyword matches: {}", exception.getMessage());
             }
@@ -242,8 +256,16 @@ public class AssistantService {
 
         // Фильтрация ключевых кандидатов:
         // Утверждение проходит, если совпало >= 2 токенов или 1 токен совпал с названием растения/препарата
+        // The qualified candidates are then ranked, because their order feeds RRF. The
+        // repository returns them in query order, so without this every claim about the
+        // named plant tied: "с чем взаимодействует валериана" put the interaction claim
+        // fourth of four, below the top-3 cut.
+        ClaimType intent = termAnalyzer.detectIntent(normalizedQuestion);
+        List<Set<String>> concepts = termAnalyzer.queryConcepts(normalizedQuestion);
         List<KnowledgeClaim> qualifiedKeywordCandidates = keywordCandidates.stream()
-                .filter(claim -> isKeywordMatchQualified(claim, terms))
+                .filter(claim -> isKeywordMatchQualified(claim, concepts))
+                .sorted(Comparator.comparingInt((KnowledgeClaim claim) -> keywordRelevance(claim, concepts, intent))
+                        .reversed())
                 .toList();
 
         if (qualifiedKeywordCandidates.isEmpty() && vectorCandidates.isEmpty()) {
@@ -275,7 +297,7 @@ public class AssistantService {
                 .toList();
     }
 
-    private boolean isKeywordMatchQualified(KnowledgeClaim claim, java.util.Collection<String> queryTerms) {
+    private boolean isKeywordMatchQualified(KnowledgeClaim claim, List<Set<String>> concepts) {
         String plantNames = claim.getPlant() == null ? "" : String.join(" ",
                 nullToEmpty(claim.getPlant().getScientificName()),
                 nullToEmpty(claim.getPlant().getDisplayName()),
@@ -285,7 +307,7 @@ public class AssistantService {
         String preparationName = claim.getPreparation() == null ? "" : nullToEmpty(claim.getPreparation().getName());
         Set<String> nameTokens = termAnalyzer.documentTokens(plantNames + " " + preparationName);
 
-        if (termAnalyzer.countMatches(queryTerms, nameTokens) > 0) {
+        if (termAnalyzer.countMatchedConcepts(concepts, nameTokens) > 0) {
             return true;
         }
 
@@ -293,7 +315,25 @@ public class AssistantService {
                 nullToEmpty(claim.getInteractionPartner()), plantNames, preparationName);
         Set<String> allTokens = termAnalyzer.documentTokens(allSearchable);
 
-        return termAnalyzer.countMatches(queryTerms, allTokens) >= 2;
+        // Distinct question concepts, not terms: see SearchTermAnalyzer.queryConcepts.
+        return termAnalyzer.countMatchedConcepts(concepts, allTokens) >= 2;
+    }
+
+    /**
+     * Ranking score of a qualified keyword candidate: how many question concepts its own
+     * title and text contain, plus a bonus when its claim type is what the question
+     * asks about. The plant name is left out on purpose: every claim about the named
+     * plant shares it, so it cannot tell them apart.
+     */
+    private int keywordRelevance(KnowledgeClaim claim, List<Set<String>> concepts, ClaimType intent) {
+        Set<String> contentTokens = termAnalyzer.documentTokens(String.join(" ",
+                nullToEmpty(claim.getTitle()), nullToEmpty(claim.getClaimText()),
+                nullToEmpty(claim.getInteractionPartner())));
+        int score = (int) termAnalyzer.countMatchedConcepts(concepts, contentTokens);
+        if (intent != null && intent == claim.getClaimType()) {
+            score += 2;
+        }
+        return score;
     }
 
     private String nullToEmpty(String value) {

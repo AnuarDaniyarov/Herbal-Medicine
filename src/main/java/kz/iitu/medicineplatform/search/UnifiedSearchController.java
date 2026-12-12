@@ -66,16 +66,8 @@ public class UnifiedSearchController {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
-    private static final Set<String> SEARCH_STOP_WORDS = Set.of(
-            "а", "без", "бы", "в", "во", "для", "до", "же", "за", "и", "из", "или", "к", "как", "ли",
-            "на", "над", "не", "но", "о", "об", "от", "по", "под", "при", "с", "со", "что", "это",
-            "and", "for", "from", "the", "with"
-    );
-    private static final Map<String, List<String>> MULTILINGUAL_SEARCH_ALIASES = Map.of(
-            "ұйқы", List.of("бессонница", "валериана", "седативное"),
-            "жөтел", List.of("кашель", "тимьян", "солодка", "отхаркивающее"),
-            "бауыр", List.of("печень", "расторопша", "гепатопротекторное")
-    );
+    // Stop words and multilingual aliases live in SearchTermAnalyzer and
+    // search/aliases.tsv, shared with the assistant (B2).
 
     private final SearchTermAnalyzer termAnalyzer;
 
