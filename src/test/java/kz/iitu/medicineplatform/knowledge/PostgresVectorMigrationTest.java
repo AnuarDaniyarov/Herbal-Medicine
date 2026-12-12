@@ -10,6 +10,9 @@ import kz.iitu.medicineplatform.plant.Plant;
 import kz.iitu.medicineplatform.plant.PlantRepository;
 import kz.iitu.medicineplatform.source.DataSource;
 import kz.iitu.medicineplatform.source.DataSourceRepository;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationInfo;
+import org.flywaydb.core.api.MigrationInfoService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,9 +21,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.data.domain.PageRequest;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,8 +35,8 @@ class PostgresVectorMigrationTest {
     private static final String VECTOR_MODEL_ID = "pg-vector-migration-test";
 
     @Container
-    private static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("pgvector/pgvector:pg17")
+    private static final PostgreSQLContainer POSTGRES =
+            new PostgreSQLContainer("pgvector/pgvector:pg17")
                     .withDatabaseName("medicine_platform")
                     .withUsername("postgres")
                     .withPassword("test-password")
@@ -44,12 +47,15 @@ class PostgresVectorMigrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+        // application-test.yaml pins the H2 driver for the fast tests.
+        registry.add("spring.datasource.driver-class-name", POSTGRES::getDriverClassName);
         // No flyway.locations override: the profile value resolves {vendor} to
         // db/vendor/postgresql against this container, so this test runs exactly
         // the migration set production runs.
         registry.add("search.vector.enabled", () -> "true");
     }
 
+    @Autowired private Flyway flyway;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private KnowledgeClaimRepository claims;
     @Autowired private KnowledgeClaimService claimService;
@@ -59,10 +65,13 @@ class PostgresVectorMigrationTest {
 
     @Test
     void appliesPostgresMigrationsAndRunsCosineVectorRetrieval() {
-        Integer latestMigration = jdbcTemplate.queryForObject(
-                "SELECT MAX(version::integer) FROM flyway_schema_history WHERE success = TRUE",
-                Integer.class);
-        assertEquals(22, latestMigration);
+        // Every migration found on the classpath, portable and vendor ones alike,
+        // is applied. Comparing against a hard-coded number went stale silently
+        // while this test was skipped on machines without Docker.
+        MigrationInfoService migrations = flyway.info();
+        assertEquals(0, migrations.pending().length, "pending migrations");
+        MigrationInfo[] all = migrations.all();
+        assertEquals(all[all.length - 1].getVersion(), migrations.current().getVersion());
 
         String embeddingType = jdbcTemplate.queryForObject("""
                 SELECT udt_name

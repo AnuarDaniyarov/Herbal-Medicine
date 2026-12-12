@@ -111,16 +111,18 @@
             <artifactId>h2</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Testcontainers 2.x, version managed by the Spring Boot parent. Pinning
+             the 1.x module names here mixed them with the 2.x core Boot brings in,
+             and the Postgres test failed with NoClassDefFoundError the first time
+             it ran on a machine with Docker. -->
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <version>1.21.3</version>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>postgresql</artifactId>
-            <version>1.21.3</version>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -189,9 +191,10 @@
                         <phase>verify</phase>
                         <goals><goal>report</goal></goals>
                     </execution>
-                    <!-- Floors from the spec, measured without Docker (the Postgres
-                         test skipped): assistant 71 %, knowledge 78 %, auth 78 %,
-                         search 67 %, prediction 82 %. Raise them, never lower them. -->
+                    <!-- Floors from the spec. Measured with Docker (Postgres test
+                         included): assistant 71 %, knowledge 81 %, auth 78 %,
+                         search 88 %, prediction 82 %. Without Docker search drops to
+                         67 %, so 60 % holds on both. Raise them, never lower them. -->
                     <execution>
                         <id>check</id>
                         <phase>verify</phase>

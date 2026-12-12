@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -46,6 +47,16 @@ public class ApiExceptionHandler {
                                                        HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "Request parameter has an invalid value",
                 request, List.of(new FieldError(exception.getName(), "Invalid value")));
+    }
+
+    // Tomcat throws this lazily, on the first getParameter() call, when the query
+    // string is not valid UTF-8 (for example a client that sends cp1251 bytes).
+    // It is the client's input that is broken, so it must not surface as a 500.
+    @ExceptionHandler(InvalidParameterException.class)
+    public ResponseEntity<ApiError> handleUndecodableParameter(InvalidParameterException exception,
+                                                               HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
+                "Request parameters are not valid UTF-8", request, List.of());
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
