@@ -141,11 +141,18 @@ test('estimate activity: a result, or an honest explanation why not', async ({ p
 test('compare two compounds and export the candidates as CSV', async ({ page }) => {
   await signIn(page, '/compounds');
 
-  const pick = page.getByRole('button', { name: 'Сравнить' });
-  await expect(pick.first()).toBeVisible();
-  await pick.nth(0).click();
-  await page.getByRole('button', { name: 'Сравнить' }).first().click();
-  await expect(page.getByRole('button', { name: 'Убрать' })).toHaveCount(2);
+  // Pick the first two catalogue rows by row, not by button label, and check each
+  // row's own button, so a failure names the row and the text it really shows.
+  const rows = page.locator('tbody tr');
+  await expect(rows.nth(1)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  for (const index of [0, 1]) {
+    const button = rows.nth(index).getByRole('button');
+    await expect(button).toHaveText('Сравнить');
+    await button.click();
+    await expect(button).toHaveText('Убрать');
+  }
+  await expect(page.locator('a[href="/comparison"] .count')).toHaveText('2');
 
   await page.goto('/comparison');
   await expect(page.getByText('Выбрано кандидатов:')).toContainText('2');
