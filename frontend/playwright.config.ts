@@ -17,7 +17,9 @@ export default defineConfig({
   forbidOnly: !!process.env['CI'],
   retries: 0,
   timeout: 60_000,
-  reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // 'github' turns each failure into a check-run annotation, readable without a
+  // GitHub login, unlike the job log.
+  reporter: process.env['CI'] ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: process.env['E2E_BASE_URL'] ?? 'http://127.0.0.1:4200',
     trace: 'retain-on-failure',
