@@ -98,7 +98,12 @@
       {{ loading() ? 'Выполняется…' : 'Запустить исследовательскую оценку' }}
     </button>
     @if (error()) {
-      <div class="error" role="alert">{{ error() }}</div>
+      <div class="error" role="alert">
+        {{ error() }}
+        @if (error() === loginRequired) {
+          <a routerLink="/login" [queryParams]="{ returnUrl: '/prediction' }">Войти</a>
+        }
+      </div>
     }
   </form>
 </section>

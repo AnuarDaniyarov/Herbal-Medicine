@@ -41,7 +41,26 @@ jobs:
       - name: Verify
         # Docker is present on the runner, so PostgresVectorMigrationTest runs
         # here instead of skipping: this job covers db/vendor/postgresql too.
-        run: ./mvnw -B verify
+        run: ./mvnw -B verify 2>&1 | tee mvn-verify.log
+
+      # Job logs and artifacts need a GitHub login to read, check-run annotations
+      # do not. Surface the failing tests and Maven's errors as annotations so a
+      # red run can be diagnosed from the public API.
+      - name: Report failures as annotations
+        if: failure()
+        run: |
+          esc() { sed -e 's/%/%25/g' | tr '\r\n' '  ' | cut -c1-900; }
+          found=0
+          for f in target/surefire-reports/*.txt; do
+            [ -f "$f" ] || continue
+            if grep -qE '(FAILURE|ERROR)!' "$f"; then
+              found=1
+              echo "::error title=$(basename "$f" .txt)::$(grep -vE '^[[:space:]]+at ' "$f" | esc)"
+            fi
+          done
+          if [ "$found" = 0 ]; then
+            echo "::error title=Maven::$(grep -E '^\[ERROR\]' mvn-verify.log | head -15 | esc)"
+          fi
 
       - name: Upload test reports
         if: always()
@@ -87,7 +106,10 @@ jobs:
 
       - run: npm run build
 
-      - run: npm test -- --watch=false
+      # Unit tests with the E4 floor: line coverage of src/app/core >= 70 %
+      # (vitest-base.config.mts).
+      - name: Unit tests with coverage
+        run: npm run test:coverage
 
   compose-smoke:
     name: Fresh-clone compose smoke
@@ -101,6 +123,9 @@ jobs:
           # .env.example ships a placeholder; CI needs a usable value.
           sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=ci-test-password/' .env
           sed -i 's/^SESSION_COOKIE_SECURE=.*/SESSION_COOKIE_SECURE=false/' .env
+          # A reviewer for the Playwright expert scenario (E4).
+          sed -i 's/^BOOTSTRAP_ADMIN_EMAIL=.*/BOOTSTRAP_ADMIN_EMAIL=admin@example.test/' .env
+          sed -i 's/^BOOTSTRAP_ADMIN_PASSWORD=.*/BOOTSTRAP_ADMIN_PASSWORD=ci-admin-password/' .env
           docker compose up -d --build --wait
 
       - name: Smoke-check the API
@@ -170,6 +195,35 @@ jobs:
           expect 200 search "$code"
           grep -q '"results":\[{' /tmp/body || { echo "search found nothing"; exit 1; }
           rm -f "$jar"
+
+      # The five E4 scenarios against the same stack. Registration is limited to
+      # five per hour per IP (A3): the session step above uses one, Playwright three.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Playwright end-to-end scenarios
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4200
+          E2E_ADMIN_EMAIL: admin@example.test
+          E2E_ADMIN_PASSWORD: ci-admin-password
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          if-no-files-found: ignore
 
       - name: Dump logs on failure
         if: failure()

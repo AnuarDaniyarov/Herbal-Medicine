@@ -204,7 +204,19 @@ Frontend содержит главную страницу, каталоги ра
 Remove-Item Env:npm_config_allow_scripts -ErrorAction SilentlyContinue
 npm run build
 npm test -- --watch=false
+npm run test:coverage   # те же тесты; падает, если покрытие строк src/app/core ниже 70 %
 ```
+
+Пять сквозных сценариев Playwright (регистрация и вопрос ассистенту, экспертная проверка, оценка активности, сравнение и CSV, закрытый `/admin/users`) идут против поднятого стека. Нужен администратор, заданный через `BOOTSTRAP_ADMIN_EMAIL` и `BOOTSTRAP_ADMIN_PASSWORD` в `.env`:
+
+```powershell
+docker compose up -d --build --wait
+npx playwright install chromium
+$env:E2E_ADMIN_EMAIL = "<BOOTSTRAP_ADMIN_EMAIL>"; $env:E2E_ADMIN_PASSWORD = "<BOOTSTRAP_ADMIN_PASSWORD>"
+npm run e2e
+```
+
+Регистрация ограничена пятью запросами в час с одного IP, а прогон регистрирует три аккаунта. Повторный прогон в течение часа требует `docker compose restart app`. Если порты 4200 и 8081 заняты dev-серверами, задайте `WEB_PORT` и `APP_PORT` в `.env` и `E2E_BASE_URL`.
 
 Сведения каталога IMPPAT 3.0 были импортированы локально из пользовательской папки. Перед распространением данных перепроверьте условия и цитирование на [официальной странице IMPPAT](https://cb.imsc.res.in/imppat/) и [странице загрузки](https://cb.imsc.res.in/imppat/download). Публичный репозиторий не должен автоматически включать исходные или обработанные файлы каталога.
 

@@ -1,20 +1,22 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { ActivityMeasurement, Assay, CompoundSummary } from '../core/api.models';
 import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 const ACHE_ACTIVITY = 'imppat_ic50_e662faf14ac2';
+export const LOGIN_REQUIRED = 'Чтобы получить оценку, войдите в аккаунт.';
 
 @Component({
   selector: 'app-prediction',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './prediction.html',
 })
 export class PredictionPage {
+  readonly loginRequired = LOGIN_REQUIRED;
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -117,7 +119,12 @@ export class PredictionPage {
       .subscribe({
         next: (result) => this.router.navigate(['/predictions', result.predictionId]),
         error: (error) => {
-          this.error.set(error.error?.message || 'Не удалось получить оценку.');
+          // 401: POST /api/predictions needs a session (A2); offer to log in (E3).
+          this.error.set(
+            error.status === 401
+              ? LOGIN_REQUIRED
+              : error.error?.message || 'Не удалось получить оценку.',
+          );
           this.loading.set(false);
         },
       });
