@@ -1,6 +1,7 @@
 package kz.iitu.medicineplatform.prediction;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import jakarta.persistence.Column;
@@ -58,6 +59,10 @@ public class Prediction {
     @Column(nullable = false, length = 30)
     private String status;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by")
+    private kz.iitu.medicineplatform.auth.UserAccount createdBy;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -66,22 +71,32 @@ public class Prediction {
 
     public Prediction(Compound compound, String inputSmiles, String activityCode, ModelVersion modelVersion,
                       String warning, String status) {
+        this(compound, inputSmiles, activityCode, modelVersion, warning, status, null);
+    }
+
+    public Prediction(Compound compound, String inputSmiles, String activityCode, ModelVersion modelVersion,
+                      String warning, String status, kz.iitu.medicineplatform.auth.UserAccount createdBy) {
         this.compound = compound;
         this.inputSmiles = inputSmiles;
         this.activityCode = activityCode;
         this.modelVersion = modelVersion;
         this.warning = warning;
         this.status = status;
+        this.createdBy = createdBy;
     }
 
     public void setResult(PredictionResult result) {
         this.predictedLabel = result.label();
-        this.predictedValue = result.value();
-        this.probability = result.probability();
-        this.uncertainty = result.uncertainty();
+        this.predictedValue = storedPrecision(result.value(), 8);
+        this.probability = storedPrecision(result.probability(), 7);
+        this.uncertainty = storedPrecision(result.uncertainty(), 8);
         this.confidenceLevel = result.confidenceLevel();
         this.warning = result.warning();
         this.status = result.status();
+    }
+
+    private static BigDecimal storedPrecision(BigDecimal value, int scale) {
+        return value == null ? null : value.setScale(scale, RoundingMode.HALF_UP);
     }
 
     @PrePersist
@@ -101,5 +116,6 @@ public class Prediction {
     public ModelVersion getModelVersion() { return modelVersion; }
     public String getWarning() { return warning; }
     public String getStatus() { return status; }
+    public kz.iitu.medicineplatform.auth.UserAccount getCreatedBy() { return createdBy; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
 }

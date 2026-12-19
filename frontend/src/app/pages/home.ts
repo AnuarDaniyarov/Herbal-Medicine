@@ -7,7 +7,7 @@ import { ApiService } from '../core/api.service';
   selector: 'app-home',
   standalone: true,
   imports: [RouterLink, FormsModule],
-  templateUrl: './home.html'
+  templateUrl: './home.html',
 })
 export class HomePage {
   private readonly router = inject(Router);
@@ -20,13 +20,13 @@ export class HomePage {
     'зверобой противопоказания',
     'что из трав помогает при кашле',
     'валериана взаимодействия',
-    'ромашка аптечная'
+    'ромашка аптечная',
   ];
 
   constructor() {
     const api = inject(ApiService);
-    api.plants({ page: 0, size: 1 }).subscribe(v => this.plants.set(v.totalElements));
-    api.compounds({ page: 0, size: 1 }).subscribe(v => this.compounds.set(v.totalElements));
+    api.plants({ page: 0, size: 1 }).subscribe((v) => this.plants.set(v.totalElements));
+    api.compounds({ page: 0, size: 1 }).subscribe((v) => this.compounds.set(v.totalElements));
   }
 
   onSearch(): void {

@@ -17,7 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ComparisonService {
-    private static final String NOTICE = "Experimental measurements are shown as reported; differing assays and units are not combined.";
+    private static final String NOTICE = "Candidates are compared by matching assay and unit. Measurements remain as reported; values from different assays or units are not combined.";
     private final CompoundRepository compounds;
     private final ActivityMeasurementRepository measurements;
     private final AssayRepository assays;
@@ -31,9 +31,11 @@ public class ComparisonService {
 
     @Transactional(readOnly = true)
     public ComparisonResponse compare(ComparisonRequest request) {
-        if (!assays.existsByActivityCode(request.activityCode())) {
+        String activityCode = request.activityCode() == null || request.activityCode().isBlank()
+                || "all".equalsIgnoreCase(request.activityCode()) ? null : request.activityCode();
+        if (activityCode != null && !assays.existsByActivityCode(activityCode)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Unknown activityCode: " + request.activityCode());
+                    "Unknown activityCode: " + activityCode);
         }
         if (request.candidateIds().stream().distinct().count() != request.candidateIds().size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "candidateIds must not contain duplicates");
@@ -44,14 +46,16 @@ public class ComparisonService {
             List<Long> missing = request.candidateIds().stream().filter(id -> !found.containsKey(id)).toList();
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown compound IDs: " + missing);
         }
-        Map<Long, List<ActivityMeasurementResponse>> byCompound = measurements
-                .findByCompoundIdsAndActivityCode(request.candidateIds(), request.activityCode()).stream()
+        var rows = activityCode == null
+                ? measurements.findForComparison(request.candidateIds())
+                : measurements.findByCompoundIdsAndActivityCode(request.candidateIds(), activityCode);
+        Map<Long, List<ActivityMeasurementResponse>> byCompound = rows.stream()
                 .map(ActivityMeasurementResponse::from)
                 .collect(Collectors.groupingBy(item -> item.compoundId() == null ? -1L : item.compoundId()));
         List<ComparisonResponse.CandidateComparison> items = request.candidateIds().stream()
                 .map(id -> new ComparisonResponse.CandidateComparison(CompoundSummaryResponse.from(found.get(id)),
                         byCompound.getOrDefault(id, List.of())))
                 .toList();
-        return new ComparisonResponse(request.activityCode(), NOTICE, items);
+        return new ComparisonResponse(activityCode == null ? "all" : activityCode, NOTICE, items);
     }
 }

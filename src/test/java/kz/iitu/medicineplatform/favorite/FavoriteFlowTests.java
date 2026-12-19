@@ -22,6 +22,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -40,14 +41,12 @@ class FavoriteFlowTests {
         String password = "Strong-Password-2026!";
 
         String registration = "{\"email\":\"" + email + "\",\"displayName\":\"Fav User\",\"password\":\"" + password + "\"}";
-        mockMvc.perform(post("/api/auth/register").cookie(csrf.cookie())
-                        .header("X-XSRF-TOKEN", csrf.token())
+        mockMvc.perform(withCsrf(post("/api/auth/register"), csrf)
                         .contentType(MediaType.APPLICATION_JSON).content(registration))
                 .andExpect(status().isCreated());
 
         String login = "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
-        MvcResult loginResult = mockMvc.perform(post("/api/auth/login").cookie(csrf.cookie())
-                        .header("X-XSRF-TOKEN", csrf.token())
+        MvcResult loginResult = mockMvc.perform(withCsrf(post("/api/auth/login"), csrf)
                         .contentType(MediaType.APPLICATION_JSON).content(login))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -63,9 +62,7 @@ class FavoriteFlowTests {
                 .andExpect(jsonPath("$.isFavorite").value(false));
 
         String addRequest = "{\"plantId\":" + plant.getId() + "}";
-        MvcResult addResult = mockMvc.perform(post("/api/favorites").session(session)
-                        .cookie(csrf.cookie())
-                        .header("X-XSRF-TOKEN", csrf.token())
+        MvcResult addResult = mockMvc.perform(withCsrf(post("/api/favorites").session(session), csrf)
                         .contentType(MediaType.APPLICATION_JSON).content(addRequest))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.type").value("PLANT"))
@@ -82,9 +79,7 @@ class FavoriteFlowTests {
 
         Number favId = com.jayway.jsonpath.JsonPath.read(addResult.getResponse().getContentAsString(), "$.id");
 
-        mockMvc.perform(delete("/api/favorites/" + favId).session(session)
-                        .cookie(csrf.cookie())
-                        .header("X-XSRF-TOKEN", csrf.token()))
+        mockMvc.perform(withCsrf(delete("/api/favorites/" + favId).session(session), csrf))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/favorites/check?plantId=" + plant.getId()).session(session))
@@ -98,8 +93,16 @@ class FavoriteFlowTests {
         String content = result.getResponse().getContentAsString();
         Matcher matcher = Pattern.compile("\"token\"\\s*:\\s*\"([^\"]+)\"").matcher(content);
         if (!matcher.find()) throw new IllegalStateException("CSRF token not found in response: " + content);
-        return new Csrf(cookie, matcher.group(1));
+        Matcher headerMatcher = Pattern.compile("\"headerName\"\\s*:\\s*\"([^\"]+)\"").matcher(content);
+        if (!headerMatcher.find()) throw new IllegalStateException("CSRF header name not found in response: " + content);
+        return new Csrf(cookie, matcher.group(1), headerMatcher.group(1));
     }
 
-    private record Csrf(Cookie cookie, String token) { }
+    private MockHttpServletRequestBuilder withCsrf(MockHttpServletRequestBuilder request, Csrf csrf) {
+        request.header(csrf.headerName(), csrf.token());
+        if (csrf.cookie() != null) request.cookie(csrf.cookie());
+        return request;
+    }
+
+    private record Csrf(Cookie cookie, String token, String headerName) { }
 }

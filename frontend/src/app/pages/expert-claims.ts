@@ -2,12 +2,13 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthApiService } from '../core/auth-api.service';
 import { KnowledgeClaim, PageResponse } from '../core/api.models';
+import { of, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-expert-claims',
   standalone: true,
   imports: [FormsModule],
-  templateUrl: './expert-claims.html'
+  templateUrl: './expert-claims.html',
 })
 export class ExpertClaimsPage {
   private readonly api = inject(AuthApiService);
@@ -26,23 +27,27 @@ export class ExpertClaimsPage {
   editSourceLocator = '';
   editReviewNote = '';
 
-  constructor() { this.load(); }
+  constructor() {
+    this.load();
+  }
 
   load(pageIndex = this.pageIndex()): void {
     this.loading.set(true);
     this.error.set('');
     this.api.expertQueue(pageIndex).subscribe({
-      next: page => {
+      next: (page) => {
         this.result.set(page);
         this.pageIndex.set(pageIndex);
         this.loading.set(false);
       },
-      error: err => {
-        this.error.set(err?.status === 401 || err?.status === 403
-          ? 'Очередь доступна экспертам и администраторам после входа.'
-          : 'Не удалось загрузить очередь проверки.');
+      error: (err) => {
+        this.error.set(
+          err?.status === 401 || err?.status === 403
+            ? 'Очередь доступна экспертам и администраторам после входа.'
+            : 'Не удалось загрузить очередь проверки.',
+        );
         this.loading.set(false);
-      }
+      },
     });
   }
 
@@ -68,37 +73,51 @@ export class ExpertClaimsPage {
     this.notice.set('');
     this.error.set('');
 
-    const payload = {
+    const editPayload = {
       title: this.editTitle.trim(),
       claimText: this.editClaimText.trim(),
       interactionPartner: this.editInteractionPartner.trim() || undefined,
       sourceLocator: this.editSourceLocator.trim() || undefined,
-      reviewNote: this.editReviewNote.trim() || undefined,
-      reviewStatus
     };
+    const reviewNote = this.editReviewNote.trim() || undefined;
+    const saveRequest = this.api
+      .updateClaim(claim.id, editPayload)
+      .pipe(
+        switchMap((updated) =>
+          reviewStatus
+            ? this.api.reviewClaim(updated.id, { reviewStatus, reviewNote })
+            : of(updated),
+        ),
+      );
 
-    this.api.updateClaim(claim.id, payload).subscribe({
-      next: updated => {
+    saveRequest.subscribe({
+      next: (updated) => {
         if (reviewStatus) {
           this.removeFromQueue(updated.id);
-          this.notice.set(reviewStatus === 'VERIFIED'
-            ? 'Данные отредактированы, утверждены и опубликованы.'
-            : 'Утверждение отклонено.');
+          this.notice.set(
+            reviewStatus === 'VERIFIED'
+              ? 'Данные отредактированы, утверждены и опубликованы.'
+              : 'Утверждение отклонено.',
+          );
         } else {
           // If just updated, update the item in place
-          this.result.update(page => page ? {
-            ...page,
-            content: page.content.map(item => item.id === updated.id ? updated : item)
-          } : page);
+          this.result.update((page) =>
+            page
+              ? {
+                  ...page,
+                  content: page.content.map((item) => (item.id === updated.id ? updated : item)),
+                }
+              : page,
+          );
           this.notice.set('Данные карточки успешно обновлены экспертом.');
         }
         this.editingId.set(null);
         this.savingId.set(null);
       },
-      error: err => {
+      error: (err) => {
         this.error.set(err?.error?.message || 'Не удалось сохранить изменения эксперта.');
         this.savingId.set(null);
-      }
+      },
     });
   }
 
@@ -107,22 +126,26 @@ export class ExpertClaimsPage {
     this.notice.set('');
     this.error.set('');
     this.api.reviewClaim(claim.id, { reviewStatus }).subscribe({
-      next: updated => {
+      next: (updated) => {
         this.removeFromQueue(updated.id);
-        this.notice.set(reviewStatus === 'VERIFIED' ? 'Утверждение проверено и опубликовано.' : 'Утверждение отклонено.');
+        this.notice.set(
+          reviewStatus === 'VERIFIED'
+            ? 'Утверждение проверено и опубликовано.'
+            : 'Утверждение отклонено.',
+        );
         this.savingId.set(null);
       },
-      error: err => {
+      error: (err) => {
         this.error.set(err?.error?.message || 'Не удалось сохранить решение эксперта.');
         this.savingId.set(null);
-      }
+      },
     });
   }
 
   private removeFromQueue(id: number): void {
     const page = this.result();
     if (!page) return;
-    const content = page.content.filter(item => item.id !== id);
+    const content = page.content.filter((item) => item.id !== id);
     if (content.length === 0 && this.pageIndex() > 0) {
       this.load(this.pageIndex() - 1);
       return;
@@ -135,7 +158,7 @@ export class ExpertClaimsPage {
       totalElements,
       totalPages,
       first: this.pageIndex() === 0,
-      last: this.pageIndex() >= totalPages - 1
+      last: this.pageIndex() >= totalPages - 1,
     });
   }
 }

@@ -42,3 +42,8 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Test output (unit coverage, Playwright)
+/coverage
+/test-results
+/playwright-report

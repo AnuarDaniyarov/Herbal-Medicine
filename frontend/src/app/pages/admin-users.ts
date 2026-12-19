@@ -8,7 +8,7 @@ import { PageResponse, UserAccountView, UserRole } from '../core/api.models';
   selector: 'app-admin-users',
   standalone: true,
   imports: [DatePipe],
-  templateUrl: './admin-users.html'
+  templateUrl: './admin-users.html',
 })
 export class AdminUsersPage {
   private readonly api = inject(AuthApiService);
@@ -20,15 +20,28 @@ export class AdminUsersPage {
   readonly roles: UserRole[] = ['USER', 'EXPERT', 'ADMIN'];
   readonly pageIndex = signal(0);
 
-  constructor() { this.load(); }
+  constructor() {
+    this.load();
+  }
 
   load(pageIndex = this.pageIndex()): void {
     this.loading.set(true);
     this.error.set('');
-    this.api.adminUsers(pageIndex).pipe(finalize(() => this.loading.set(false))).subscribe({
-      next: page => { this.result.set(page); this.pageIndex.set(pageIndex); },
-      error: err => this.error.set(err?.status === 401 || err?.status === 403 ? 'Для этого раздела нужна роль администратора.' : 'Не удалось загрузить список аккаунтов.')
-    });
+    this.api
+      .adminUsers(pageIndex)
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: (page) => {
+          this.result.set(page);
+          this.pageIndex.set(pageIndex);
+        },
+        error: (err) =>
+          this.error.set(
+            err?.status === 401 || err?.status === 403
+              ? 'Для этого раздела нужна роль администратора.'
+              : 'Не удалось загрузить список аккаунтов.',
+          ),
+      });
   }
 
   changePage(pageIndex: number): void {
@@ -47,16 +60,23 @@ export class AdminUsersPage {
     this.error.set('');
     this.savingId.set(user.id);
     this.api.updateUserRole(user.id, role).subscribe({
-      next: updated => {
-        this.result.update(page => page ? { ...page, content: page.content.map(item => item.id === updated.id ? updated : item) } : page);
+      next: (updated) => {
+        this.result.update((page) =>
+          page
+            ? {
+                ...page,
+                content: page.content.map((item) => (item.id === updated.id ? updated : item)),
+              }
+            : page,
+        );
         this.notice.set(`Роль пользователя ${updated.email} изменена на ${updated.role}.`);
         this.savingId.set(null);
       },
-      error: err => {
+      error: (err) => {
         this.error.set(err?.error?.message || 'Не удалось изменить роль.');
         if (select) select.value = user.role;
         this.savingId.set(null);
-      }
+      },
     });
   }
 }

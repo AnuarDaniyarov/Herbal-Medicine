@@ -5,6 +5,6 @@ import { RouterLink } from '@angular/router';
   selector: 'app-methodology',
   standalone: true,
   imports: [RouterLink],
-  templateUrl: './methodology.html'
+  templateUrl: './methodology.html',
 })
 export class MethodologyPage {}

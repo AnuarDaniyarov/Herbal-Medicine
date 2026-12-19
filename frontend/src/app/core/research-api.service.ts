@@ -8,7 +8,13 @@ import { Assay, Source, Target } from './api.models';
 export class ResearchApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiBaseUrl;
-  assays(): Observable<Assay[]> { return this.http.get<Assay[]>(`${this.base}/assays`); }
-  targets(): Observable<Target[]> { return this.http.get<Target[]>(`${this.base}/targets`); }
-  source(id: number): Observable<Source> { return this.http.get<Source>(`${this.base}/sources/${id}`); }
+  assays(): Observable<Assay[]> {
+    return this.http.get<Assay[]>(`${this.base}/assays`);
+  }
+  targets(): Observable<Target[]> {
+    return this.http.get<Target[]>(`${this.base}/targets`);
+  }
+  source(id: number): Observable<Source> {
+    return this.http.get<Source>(`${this.base}/sources/${id}`);
+  }
 }

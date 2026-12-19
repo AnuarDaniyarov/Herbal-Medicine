@@ -1,0 +1,125 @@
+# Query aliases shared by the unified search and the assistant (spec item B2).
+#
+# The knowledge base is written in Russian and names plants by their scientific,
+# Russian and Kazakh names. A question in English, or a Kazakh word for a topic,
+# therefore matches nothing on its own. Each line maps a query word or phrase to
+# Russian or scientific terms that do occur in the data.
+#
+# Format: alias <TAB> comma-separated expansions.
+#  - A single-word alias matches any query word that starts with it, which covers
+#    Kazakh case endings: "жөтелге" and "жөтелден" both start with "жөтел".
+#  - A multi-word alias matches when the phrase occurs in the question.
+# Expansions are stemmed like any other query term.
+
+# Plants, English common names -> scientific genus and Russian name
+valerian	valeriana, валериана
+st john's wort	hypericum, зверобой
+st johns wort	hypericum, зверобой
+chamomile	matricaria, ромашка
+camomile	matricaria, ромашка
+licorice	glycyrrhiza, солодка
+liquorice	glycyrrhiza, солодка
+thyme	thymus, тимьян
+peppermint	mentha, мята
+mint	mentha, мята
+echinacea	echinacea, эхинацея
+ginkgo	ginkgo, гинкго
+hawthorn	crataegus, боярышник
+milk thistle	silybum, расторопша
+nettle	urtica, крапива
+coltsfoot	tussilago, мать-и-мачеха
+calendula	calendula, календула
+marigold	calendula, календула
+rhodiola	rhodiola, родиола
+golden root	rhodiola, родиола
+roseroot	rhodiola, родиола
+bearberry	arctostaphylos, толокнянка
+uva-ursi	arctostaphylos, толокнянка
+senna	senna, сенна
+bur marigold	bidens, череда
+
+# Topics, English -> Russian words used in the claims
+insomnia	бессонница, сон
+sleep	сон, бессонница
+stress	стресс, возбуждение
+anxiety	возбуждение, стресс
+sedative	седативных, снотворных
+sleeping pill	снотворных, седативных
+depression	депрессивные
+antidepressant	антидепрессантами, серотонинового
+serotonin	серотонинового
+contraceptive	контрацептивов
+cyclosporine	циклоспорина
+ciclosporin	циклоспорина
+sunlight	фотосенсибилизация, уф
+photosensitivity	фотосенсибилизация
+stomach	жкт, желудка
+cramp	спазмы, спастические
+spasm	спазмы, спастические
+gum	дёсен, гингивит
+stomatitis	стоматит
+allergy	чувствительность
+cough	кашель
+bronchitis	бронхите, бронхитах
+blood pressure	гипертензия, давление
+hypertension	гипертензия
+potassium	гипокалиемия
+heart	сердечной, сердечных
+cardiac glycoside	гликозидов
+glycoside	гликозидов
+ulcer	язвенная
+nausea	тошнота
+bloating	метеоризм
+heartburn	рефлюкс, гэрб
+reflux	рефлюкс, гэрб
+cold	простудных, орви
+influenza	орви, простудных
+autoimmune	аутоиммунные
+memory	памяти, мозгового
+bleeding	кровотечений, кровотечениях
+anticoagulant	антикоагулянтами
+warfarin	антикоагулянтами
+aspirin	дезагрегантами
+palpitation	тахикардия, сердечной
+tachycardia	тахикардия
+liver	печени, гепатит
+hepatitis	гепатит
+clotting	свертываемость
+varicose	варикоз
+wound	раны
+burn	ожоги
+fatigue	усталость, истощение
+tiredness	усталость
+urinary	мочевыводящих
+cystitis	цистит
+constipation	запоры
+laxative	запоры, стула
+sinusitis	синусита
+pyelonephritis	пиелонефрите
+bile	желчевыводящих, желчных
+gallstone	калькулезный, желчных
+
+# Topics, Kazakh -> Russian
+ұйқы	бессонница, сон
+ұйқысыз	бессонница, сон
+жөтел	кашель
+бауыр	печени, гепатит
+асқазан	желудка, жкт
+түйіл	спазмы, спастические
+жүрек айн	тошнота
+жүрек	сердечной
+қан кет	кровотечений, кровотечениях
+шаршау	усталость
+шаршағ	усталость
+қысым	давление, гипертензия
+күйзеліс	стресс
+депрессия	депрессивные
+антидепрессант	антидепрессантами, серотонинового
+күйік	ожоги
+іш қату	запоры
+несеп	мочевыводящих
+есте сақта	памяти
+жады	памяти
+суық тию	простудных, орви
+тұмау	орви, простудных
+аллергия	чувствительность

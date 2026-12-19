@@ -9,7 +9,16 @@ spring:
       ddl-auto: validate
     open-in-view: false
   flyway:
-    locations: classpath:db/migration
+    # Same value as application.yaml on purpose (D3): the test profile no longer
+    # diverges from production. On H2 {vendor} resolves to the empty db/vendor/h2,
+    # so only the portable migrations run. The PostgreSQL-only ones are covered by
+    # PostgresVectorMigrationTest on a real pgvector container.
+    locations: classpath:db/migration,classpath:db/vendor/{vendor}
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
 
 management:
   endpoints:
@@ -20,3 +29,7 @@ management:
 search:
   vector:
     enabled: false
+
+app:
+  prediction:
+    model-path: ./src/test/resources/ache-baseline-test-model.json

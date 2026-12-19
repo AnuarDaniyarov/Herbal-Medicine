@@ -10,7 +10,7 @@ import { KnowledgeClaim, Preparation, PreparationIngredient } from '../core/api.
   selector: 'app-preparation-detail',
   standalone: true,
   imports: [RouterLink],
-  templateUrl: './preparation-detail.html'
+  templateUrl: './preparation-detail.html',
 })
 export class PreparationDetailPage {
   private readonly api = inject(PreparationApiService);
@@ -29,31 +29,31 @@ export class PreparationDetailPage {
   constructor() {
     const id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
     this.api.preparation(id).subscribe({
-      next: p => {
+      next: (p) => {
         this.preparation.set(p);
         this.checkFavorite(p.id);
       },
-      error: err => this.error.set(err.error?.message || 'Препарат не найден.')
+      error: (err) => this.error.set(err.error?.message || 'Препарат не найден.'),
     });
 
     this.api.ingredients(id).subscribe({
-      next: items => this.ingredients.set(items),
-      error: () => this.ingredients.set([])
+      next: (items) => this.ingredients.set(items),
+      error: () => this.ingredients.set([]),
     });
 
     this.knowledgeApi.preparationClaims(id).subscribe({
-      next: page => this.claims.set(page.content),
-      error: () => this.claims.set([])
+      next: (page) => this.claims.set(page.content),
+      error: () => this.claims.set([]),
     });
   }
 
   checkFavorite(preparationId: number): void {
     if (!this.authApi.currentAccount()) return;
     this.favoriteApi.check({ preparationId }).subscribe({
-      next: res => {
+      next: (res) => {
         this.isFavorite.set(res.isFavorite);
         this.favoriteId.set(res.favoriteId || null);
-      }
+      },
     });
   }
 
@@ -71,16 +71,16 @@ export class PreparationDetailPage {
           this.isFavorite.set(false);
           this.favoriteId.set(null);
           this.notice.set('Удалено из избранного.');
-        }
+        },
       });
     } else {
       this.favoriteApi.add({ preparationId: prep.id }).subscribe({
-        next: fav => {
+        next: (fav) => {
           this.isFavorite.set(true);
           this.favoriteId.set(fav.id);
           this.notice.set('Добавлено в избранное.');
         },
-        error: err => this.error.set(err.error?.message || 'Не удалось сохранить в избранное.')
+        error: (err) => this.error.set(err.error?.message || 'Не удалось сохранить в избранное.'),
       });
     }
   }

@@ -8,7 +8,7 @@ import { SearchResponse, SearchResult } from '../core/api.models';
   selector: 'app-search',
   standalone: true,
   imports: [RouterLink, FormsModule],
-  templateUrl: './search.html'
+  templateUrl: './search.html',
 })
 export class SearchPage implements OnInit {
   private readonly api = inject(ApiService);
@@ -28,11 +28,11 @@ export class SearchPage implements OnInit {
     'зверобой противопоказания',
     'что из трав помогает при кашле',
     'валериана взаимодействия',
-    'ромашка аптечная'
+    'ромашка аптечная',
   ];
 
   ngOnInit(): void {
-    this.route.queryParams.subscribe(params => {
+    this.route.queryParams.subscribe((params) => {
       this.query = params['q'] || '';
       this.selectedType = params['type'] || 'all';
       this.selectedClaimType = params['claimType'] || 'all';
@@ -50,9 +50,9 @@ export class SearchPage implements OnInit {
       queryParams: {
         q,
         type: this.selectedType !== 'all' ? this.selectedType : null,
-        claimType: this.selectedClaimType !== 'all' ? this.selectedClaimType : null
+        claimType: this.selectedClaimType !== 'all' ? this.selectedClaimType : null,
       },
-      queryParamsHandling: 'merge'
+      queryParamsHandling: 'merge',
     });
   }
 
@@ -74,28 +74,34 @@ export class SearchPage implements OnInit {
   private performSearch(): void {
     this.loading.set(true);
     this.error.set('');
-    this.api.search({
-      q: this.query,
-      type: this.selectedType,
-      claimType: this.selectedClaimType
-    }).subscribe({
-      next: res => {
-        this.response.set(res);
-        this.loading.set(false);
-      },
-      error: err => {
-        this.error.set(err?.error?.message || 'Ошибка выполнения поиска. Попробуйте снова.');
-        this.loading.set(false);
-      }
-    });
+    this.api
+      .search({
+        q: this.query,
+        type: this.selectedType,
+        claimType: this.selectedClaimType,
+      })
+      .subscribe({
+        next: (res) => {
+          this.response.set(res);
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.error.set(err?.error?.message || 'Ошибка выполнения поиска. Попробуйте снова.');
+          this.loading.set(false);
+        },
+      });
   }
 
   intentLabel(intent: string | undefined): string {
     switch (intent) {
-      case 'INDICATION': return '🔍 Поиск по показанию / симптому';
-      case 'CONTRAINDICATION': return '⚠️ Поиск по противопоказаниям';
-      case 'INTERACTION': return '🔄 Поиск по взаимодействиям препаратов';
-      default: return '📖 Комплексный поиск по базе знаний';
+      case 'INDICATION':
+        return '🔍 Поиск по показанию / симптому';
+      case 'CONTRAINDICATION':
+        return '⚠️ Поиск по противопоказаниям';
+      case 'INTERACTION':
+        return '🔄 Поиск по взаимодействиям препаратов';
+      default:
+        return '📖 Комплексный поиск по базе знаний';
     }
   }
 

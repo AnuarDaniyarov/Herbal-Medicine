@@ -28,6 +28,13 @@
     </scm>
     <properties>
         <java.version>21</java.version>
+        <!-- Chemistry Development Kit: structure parsing, standardization, circular
+             fingerprints and Murcko scaffolds. Chosen over Python/RDKit so that
+             training and inference stay in one language and one deployable. -->
+        <cdk.version>2.14.1</cdk.version>
+        <!-- Where the data pipeline reads and writes; override with -Dache.data=... -->
+        <ache.data>data/processed</ache.data>
+        <ache.out>data/processed/ache-baseline-model.json</ache.out>
     </properties>
     <dependencies>
         <dependency>
@@ -95,8 +102,27 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Testcontainers 2.x, version managed by the Spring Boot parent. Pinning
+             the 1.x module names here mixed them with the 2.x core Boot brings in,
+             and the Postgres test failed with NoClassDefFoundError the first time
+             it ran on a machine with Docker. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -105,6 +131,42 @@
             <version>0.1.6</version>
             <scope>compile</scope>
         </dependency>
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-smiles</artifactId>
+            <version>${cdk.version}</version>
+        </dependency>
+        <!-- Provides SilentChemObjectBuilder: the non-notifying object model, which is
+             what a batch/server workload wants (the "data" builder fires change events). -->
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-silent</artifactId>
+            <version>${cdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-standard</artifactId>
+            <version>${cdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-fingerprint</artifactId>
+            <version>${cdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-fragment</artifactId>
+            <version>${cdk.version}</version>
+        </dependency>
+        <!-- Ships org/openscience/cdk/dict/data/cdk-atom-types.owl. Without it
+             CDKAtomTypeMatcher finds no atom types, so atom-type perception fails and
+             MurckoFragmenter returns no scaffolds: the scaffold split would silently
+             degrade into a random one. -->
+        <dependency>
+            <groupId>org.openscience.cdk</groupId>
+            <artifactId>cdk-atomtype</artifactId>
+            <version>${cdk.version}</version>
+        </dependency>
     </dependencies>
 
     <build>
@@ -112,6 +174,89 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- Line coverage gate (spec item F6). The version comes from the Spring
+                 Boot parent. `./mvnw verify` writes target/site/jacoco/index.html and
+                 fails when a guarded package drops below its floor. -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals><goal>prepare-agent</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                    <!-- Floors from the spec. Measured with Docker (Postgres test
+                         included): assistant 71 %, knowledge 81 %, auth 78 %,
+                         search 88 %, prediction 82 %. Without Docker search drops to
+                         67 %, so 60 % holds on both. Raise them, never lower them. -->
+                    <execution>
+                        <id>check</id>
+                        <phase>verify</phase>
+                        <goals><goal>check</goal></goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>PACKAGE</element>
+                                    <includes>
+                                        <include>kz.iitu.medicineplatform.assistant</include>
+                                        <include>kz.iitu.medicineplatform.knowledge</include>
+                                        <include>kz.iitu.medicineplatform.auth</include>
+                                        <include>kz.iitu.medicineplatform.search</include>
+                                        <include>kz.iitu.medicineplatform.prediction</include>
+                                    </includes>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.60</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Data pipeline entry points, the same command on every OS and without
+                 Docker. A plugin configuration always wins over a command-line
+                 property, so each step gets its own execution id instead:
+
+                   ./mvnw -q compile exec:java                   train the baseline
+                   ./mvnw -q compile exec:java@fetch-chembl      refresh the ChEMBL CSV
+
+                 The Docker "train" profile runs the same training main class. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.6.0</version>
+                <configuration>
+                    <mainClass>kz.iitu.medicineplatform.ml.TrainAcheBaseline</mainClass>
+                    <arguments>
+                        <argument>--data</argument>
+                        <argument>${ache.data}</argument>
+                        <argument>--out</argument>
+                        <argument>${ache.out}</argument>
+                    </arguments>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>fetch-chembl</id>
+                        <goals><goal>java</goal></goals>
+                        <configuration>
+                            <mainClass>kz.iitu.medicineplatform.ml.FetchChemblAche</mainClass>
+                            <arguments>
+                                <argument>--out</argument>
+                                <argument>${ache.data}/chembl-ache.csv</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

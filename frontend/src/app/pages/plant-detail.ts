@@ -10,7 +10,7 @@ import { CompoundSummary, Extract, KnowledgeClaim, Plant, PlantSample } from '..
   selector: 'app-plant-detail',
   standalone: true,
   imports: [RouterLink],
-  templateUrl: './plant-detail.html'
+  templateUrl: './plant-detail.html',
 })
 export class PlantDetailPage {
   private readonly api = inject(ApiService);
@@ -31,15 +31,15 @@ export class PlantDetailPage {
   constructor() {
     const id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
     this.api.plant(id).subscribe({
-      next: value => {
+      next: (value) => {
         this.plant.set(value);
         this.checkFavorite(value.id);
       },
-      error: err => this.error.set(err.error?.message || 'Растение не найдено.')
+      error: (err) => this.error.set(err.error?.message || 'Растение не найдено.'),
     });
 
     this.api.plantSamples(id).subscribe({
-      next: page => {
+      next: (page) => {
         this.samples.set(page.content);
         // Batch extracts from response without N+1 HTTP calls
         const extractMap: Record<number, Extract[]> = {};
@@ -49,23 +49,23 @@ export class PlantDetailPage {
           }
         }
         this.extractsBySample.set(extractMap);
-      }
+      },
     });
 
-    this.api.plantCompounds(id).subscribe(page => this.compounds.set(page.content));
+    this.api.plantCompounds(id).subscribe((page) => this.compounds.set(page.content));
     this.knowledgeApi.plantClaims(id).subscribe({
-      next: page => this.claims.set(page.content),
-      error: () => this.claims.set([])
+      next: (page) => this.claims.set(page.content),
+      error: () => this.claims.set([]),
     });
   }
 
   checkFavorite(plantId: number): void {
     if (!this.authApi.currentAccount()) return;
     this.favoriteApi.check({ plantId }).subscribe({
-      next: res => {
+      next: (res) => {
         this.isFavorite.set(res.isFavorite);
         this.favoriteId.set(res.favoriteId || null);
-      }
+      },
     });
   }
 
@@ -83,16 +83,16 @@ export class PlantDetailPage {
           this.isFavorite.set(false);
           this.favoriteId.set(null);
           this.notice.set('Удалено из избранного.');
-        }
+        },
       });
     } else {
       this.favoriteApi.add({ plantId: p.id }).subscribe({
-        next: fav => {
+        next: (fav) => {
           this.isFavorite.set(true);
           this.favoriteId.set(fav.id);
           this.notice.set('Добавлено в избранное.');
         },
-        error: err => this.error.set(err.error?.message || 'Не удалось сохранить в избранное.')
+        error: (err) => this.error.set(err.error?.message || 'Не удалось сохранить в избранное.'),
       });
     }
   }
